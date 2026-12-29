@@ -1,0 +1,49 @@
+message Profile(name: String, level: Int = 0) {
+	container(color=rgb(255, 255, 255)) {
+		text("# $name")
+		text("Уровень: $level")
+	}
+}
+
+message Inventory(
+	name: String,
+	items: List<String>
+) {
+	container {
+		text("# Инвентарь $name")
+		for entry in items {
+			text(entry)
+		}
+	}
+}
+
+message NotFound {
+	container(color=hex("#ED4245")) {
+		text("Игрок не найден")
+	}
+}
+
+struct Player {
+	name: String
+	level: Int
+	is_premium: Bool
+	roles: List<String>
+}
+
+message PlayerProfile(player: Player) {
+	container(color=hex("#5865F2")) {
+		text("## ${player.name}")
+		text("Level: ${player.level}")
+		if player.is_premium {
+			text("Premium")
+		}
+		for entry in player.roles {
+			text("• $entry")
+		} else {
+			text("No roles")
+		}
+		action_row {
+			primary(title="Refresh", custom_id="refresh")
+		}
+	}
+}

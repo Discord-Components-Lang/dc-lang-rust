@@ -1,0 +1,119 @@
+message Check01 { // Проверка разметки Components V2 с входящим вебхуком.
+	text("## 01 · Полевой журнал")
+	text("Экспедиция **Север** · *день третий*")
+	text("-# Дневник наблюдателя")
+}
+
+message Check02 {
+	container(color=hex("#58CF92")) {
+		text("# 02 · Запасы")
+		separator()
+		text("Вода — **5 л**\nСухой паёк — **3 шт.**")
+		separator(spacing=LARGE)
+		text("-# Следующее пополнение в лагере")
+	}
+}
+
+message Check03 {
+	section {
+		text("## 03 · Следопыт")
+		text("Уровень **24**")
+		text("-# Команда разведки")
+		thumbnail("https://cdn.discordapp.com/embed/avatars/1.png", description="Аватар Discord")
+	}
+}
+
+message Check04 {
+	container(color=hex("#8694FF")) {
+		section {
+			text("### 04 · Навигация")
+			text("Справочник путешественника")
+			link("Читать", "https://docs.discord.com/developers/components/reference")
+		}
+		separator(divider=false, spacing=LARGE)
+		action_row {
+			link("Карта", "https://discord.com")
+			link("Архив", "https://discord.com/blog", disabled=true)
+		}
+	}
+}
+
+message Check05 {
+	text("### 05 · Галерея отряда")
+	media_gallery {
+		media("https://cdn.discordapp.com/embed/avatars/0.png", description="Синий")
+		media("https://cdn.discordapp.com/embed/avatars/1.png", description="Серый")
+		media("https://cdn.discordapp.com/embed/avatars/2.png", description="Зелёный")
+	}
+}
+
+message Check06 {
+	container(color=hex("#E3AB39")) {
+		text("## 06 · Снаряжение")
+		file("attachment://expedition.txt")
+		text("-# Список для проверки перед выходом")
+	}
+}
+
+message Check07 {
+	text("## 07 · Этапы пути")
+	collapsible {
+		item("Переход", description="Группа в пути", expanded=true) {
+			text("Перевал → Долина")
+			separator()
+			text("До привала **4 км**")
+		}
+		item("Ночлег") {
+			text("Северный лагерь")
+		}
+	}
+}
+
+message Check08 {
+	container {
+		text("### 08 · Командный пункт")
+		action_row {
+			link("Портал", "https://discord.com")
+			overflow_menu {
+				group("Информация") {
+					menu_action_item("Новости", style=LINK, url="https://discord.com/blog")
+					menu_action_item("Документация", style=LINK, url="https://docs.discord.com")
+				}
+			}
+		}
+	}
+}
+
+message Check09 {
+	container(color=hex("#DE5263")) {
+		text("## 09 · Тайник")
+		media_gallery {
+			media("https://cdn.discordapp.com/embed/avatars/3.png", spoiler=true)
+			media("https://cdn.discordapp.com/embed/avatars/4.png")
+		}
+		separator()
+		text("Код доступа — ||полярная звезда||")
+	}
+}
+
+message Check10(loot: List<String> = ["Карта", "Компас"]) {
+	text("## 10 · Итоги экспедиции")
+	container(color=rgb(88, 101, 242)) {
+		section {
+			text("### Награды")
+			for prize in loot {
+				text("✦  $prize")
+			}
+			thumbnail("https://cdn.discordapp.com/embed/avatars/0.png", size=SMALL)
+		}
+		separator()
+		action_row {
+			link("Дневник", "https://discord.com/blog")
+			link("Справка", "https://support.discord.com")
+		}
+	}
+	container {
+		text("**Возвращение в лагерь**")
+		text("-# Группа в сборе")
+	}
+}

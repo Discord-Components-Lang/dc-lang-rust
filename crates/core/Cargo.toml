@@ -1,0 +1,11 @@
+[package]
+name = "dc-lang-core"
+version = "0.1.0"
+license = "Apache-2.0"
+description = "In-memory DC Lang compiler and Discord Components V2 renderer"
+edition = "2024"
+
+[dependencies]
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+logos = "0.16.2"

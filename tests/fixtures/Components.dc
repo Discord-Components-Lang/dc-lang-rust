@@ -1,0 +1,86 @@
+message Expedition(name: String = "Алиса", level: Int = 24, targets: List<Mentionable> = ["user:123456789"], loot: List<String> = ["Лунный камень", "Карта долины"]) {
+	container(color=hex("#8695FF")) {
+		text("# Экспедиция в долину")
+		text("**$name** · Уровень $level")
+		separator()
+		section {
+			text("## Награды")
+			for entry in loot {
+				text("✦  $entry")
+			}
+			success("Забрать", "claim")
+		}
+		action_row {
+			string_select("route", placeholder="Выберите маршрут") {
+				option("Северный перевал", "north", description="Для опытных игроков", emoji="🗻")
+				option("Старый лес", "forest", emoji="🌲")
+			}
+		}
+		action_row {
+			primary("В путь", "go")
+			link("Правила", url="https://discord.com")
+			overflow_menu {
+				group("Действия") {
+					menu_action_item("Поделиться", "share")
+					menu_action_item("Выйти из команды", "leave", style=DANGER)
+				}
+			}
+		}
+		collapsible {
+			item("Состав группы", description="Выберите участников и роли") {
+				action_row { user_select("users", max_values=5) }
+				action_row { role_select("roles") }
+				action_row { mentionable_select("any", default_values=targets) }
+				action_row { channel_select("where", channel_types=[TEXT, ANNOUNCEMENT]) }
+			}
+		}
+	}
+}
+
+message Attachments {
+	section {
+		text("## Файлы команды")
+		thumbnail("attachment://badge.png", size=MEDIUM)
+	}
+	media_gallery {
+		media("attachment://map.png", description="Карта долины")
+		media("attachment://treasure.png", description="Клад", spoiler=true)
+	}
+	file("attachment://rules.pdf")
+}
+
+modal Feedback(title="Заявка в команду", custom_id="join") {
+	text("Заполните форму, чтобы присоединиться к экспедиции.")
+	label("Персонаж") {
+		short("hero", placeholder="Имя в игре", max_length=32)
+	}
+	label("Роль") {
+		radio_group("role") {
+			option("Следопыт", "scout", default=true)
+			option("Лекарь", "healer")
+		}
+	}
+	label("Цвет команды") { color_picker("color", default=hex("#8695FF")) }
+	label("Я принимаю правила") { checkbox("rules") }
+}
+
+modal Settings(title="Настройки") {
+	label("Уведомления") {
+		checkbox_group("events", required=false, min_values=0) {
+			option("Новости", "news")
+			option("События", "events", default=true)
+		}
+	}
+	label("Канал") { channel_select("channel", channel_types=[TEXT]) }
+	label("Скриншоты") { file_upload("images", max_values=3, file_types=[IMAGE, ".webp"]) }
+	label("Комментарий") { paragraph("comment", required=false) }
+}
+
+modal TeamColors(title="Цвета команды") {
+	label("Основной цвет", description="Для карточек участников") {
+		color_picker("accent", default=hex("#5865F2"))
+	}
+	label("Цвет баннера", description="Если не выбран, используется основной цвет") {
+		color_picker("banner", default=hex("#D19245"), required=false)
+	}
+}

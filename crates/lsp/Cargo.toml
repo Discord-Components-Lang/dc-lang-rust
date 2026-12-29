@@ -1,0 +1,14 @@
+[package]
+name = "dc-lang-lsp"
+version = "0.1.0"
+license = "Apache-2.0"
+description = "Local DC Lang language server"
+edition = "2024"
+
+[[bin]]
+name = "dcl-lsp"
+path = "src/main.rs"
+
+[dependencies]
+dc-lang-core.workspace = true
+serde_json.workspace = true

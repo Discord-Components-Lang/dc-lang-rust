@@ -1,0 +1,34 @@
+message Menus {
+	container {
+		text("## Экспедиция")
+		action_row {
+			success("Участвовать", custom_id="join")
+			overflow_menu {
+				group {
+					menu_action_item("Новости", custom_id="mai22")
+					menu_action_item("Блог Discord", style=LINK, url="https://discord.com/blog")
+				}
+				group("Команда") {
+					menu_action_item("Добавить", custom_id="invite", disabled=true)
+					menu_action_item("Выйти", custom_id="leave", style=DANGER, description="Покинуть команду")
+				}
+			}
+		}
+		separator()
+		collapsible {
+			item("Переход", description="Группа в пути", expanded=true) {
+				text("Перевал → Долина")
+				separator()
+				text("До привала **4 км**")
+			}
+			item("Ночлег") {
+				section {
+					text("Северный лагерь")
+					overflow_menu {
+						group { menu_action_item("Показать на карте", custom_id="map") }
+					}
+				}
+			}
+		}
+	}
+}

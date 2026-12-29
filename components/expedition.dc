@@ -1,0 +1,52 @@
+const BRAND: Color = hex("#5865F2")
+
+struct Reward {
+	name: String
+	amount: Int
+}
+
+struct Quest {
+	title: String
+	complete: Bool
+	rewards: List<Reward>
+}
+
+message Expedition(leader: String, quests: List<Quest>) {
+	container(color=BRAND) {
+		section {
+			text("## Expedition")
+			text("Leader: $leader")
+			thumbnail("https://cdn.discordapp.com/embed/avatars/0.png")
+		}
+		for index, quest in quests {
+			separator()
+			if quest.complete {
+				text("**$index · ${quest.title}** — complete")
+				for reward in quest.rewards {
+					text("• ${reward.name} × ${reward.amount}")
+				}
+			} else {
+				text("**$index · ${quest.title}** — in progress")
+			}
+		} else {
+			text("No active quests")
+		}
+		action_row {
+			string_select("route", placeholder="Next stop") {
+				option("Harbour", "harbour")
+				option("Forest", "forest")
+				option("Mountain", "mountain")
+			}
+		}
+		action_row {
+			primary("Join", "join")
+			secondary("Map", "map")
+			overflow_menu {
+				group("Team") {
+					menu_action_item("Invite", "invite")
+					menu_action_item("Leave", "leave", style=DANGER)
+				}
+			}
+		}
+	}
+}

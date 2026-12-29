@@ -1,0 +1,16 @@
+[package]
+name = "dc-lang-runtime"
+version = "0.1.0"
+license = "Apache-2.0"
+description = "Async template loading, caching and reload for DC Lang"
+edition = "2024"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+dc-lang-core.workspace = true
+tokio.workspace = true
+
+[features]
+default = ["watch"]
+watch = []

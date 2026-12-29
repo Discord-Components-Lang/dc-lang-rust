@@ -1,0 +1,17 @@
+message Reference {
+	container(color=hex("#8694FF")) {
+		text("# Экспедиция в долину")
+		text("**Алиса** · Уровень 24")
+		separator()
+		section {
+			text("## Награды")
+			text("✦  Лунный камень")
+			text("✦  Карта долины")
+			thumbnail("https://cdn.discordapp.com/embed/avatars/0.png")
+		}
+		action_row {
+			link("Компоненты Discord", "https://docs.discord.com/developers/components/reference")
+		}
+		text("-# Тест отображения Discord Component · Desktop и Mobile")
+	}
+}

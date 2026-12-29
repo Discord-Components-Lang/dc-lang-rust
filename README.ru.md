@@ -1,0 +1,145 @@
+<div align="center">
+  <p><strong>Русский</strong> · <a href="README.md">English</a></p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset=".github/logo-light.svg">
+    <img alt="dc-lang" src=".github/logo-light.svg" width="420">
+  </picture>
+  <p>Меняйте сообщения и формы Discord без пересборки Rust-бота.</p>
+</div>
+
+<div align="center">
+
+[![Версия][version]][manifest] [![Rust][rust]][manifest] [![Apache 2.0][license]][license-file]
+
+<a href="#quick-start">Быстрый старт</a> · <a href="#install">Подключение</a> · <a href="docs/api.md">API</a> · <a href="#benchmarks">Замеры</a>
+</div>
+
+---
+
+## Зачем нужен dc-lang
+
+Карточке профиля нужны данные пользователя, кнопки и разные варианты разметки для пустого списка ролей. Вынесите разметку в файл `.dc` и передавайте данные из команды бота. Один шаблон можно использовать в нескольких командах и менять во время работы приложения.
+
+## Возможности
+
+- Изменяйте файлы без перезапуска. При ошибке компиляции бот продолжит работать с последней загруженной версией.
+- Используйте сообщения Components V2 и модальные окна, включая меню, галереи, селекты и кнопки.
+- Передавайте структуры Serde, кортежи, векторы и именованные аргументы через одинаковый синтаксис макросов.
+- Описывайте типы, значения по умолчанию, условия, циклы, цвета и упоминания прямо в шаблоне.
+- Делите кэш между задачами Tokio или создавайте независимые движки для разных ботов.
+- Получайте JSON для своего клиента или отправляйте его через общий адаптер Serenity и Poise.
+
+<a id="quick-start"></a>
+## Быстрый старт
+
+Из корня этого репозитория запустите готовый пример. Токен Discord не нужен.
+
+```sh
+cargo run --example quickstart
+```
+
+[Пример](examples/quickstart.rs) передаёт структуру Rust через Serde в [шаблон PlayerProfile](components/profile.dc#L49). Шаблон выводит имя, уровень и роли игрока. Для тех же данных можно использовать вложенный объект прямо в макросе.
+
+```rust
+dcl::init("components").await?;
+let data = dcl::render!("profile/PlayerProfile", {
+    player: {
+        name: "Alice", level: 25, is_premium: true,
+        roles: ["Admin", "Moderator"],
+    },
+}).await?;
+```
+
+<a id="install"></a>
+## Подключение
+
+Если каталог библиотеки находится рядом с проектом бота, добавьте в его `Cargo.toml` следующие зависимости. Для сборки нужен Rust с поддержкой edition 2024 и let chains. Проверено на Rust 1.100.1.
+
+```toml
+[dependencies]
+dcl = { package = "dc-lang", path = "../dc-lang-rust" }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+```
+
+Скопируйте [components/profile.dc](components/profile.dc) в папку `components` бота. Относительные пути отсчитываются от рабочей директории процесса. Для шаблонов рядом с исполняемым файлом есть [BaseDir::Executable](docs/api.md#paths).
+
+Функция Cargo `watch` включена по умолчанию. Для отправки через установленный у вас SDK добавьте `features = ["discord"]` к зависимости `dcl`.
+
+## Использование
+
+Последняя часть пути выбирает объявление. Например, `profile/Inventory` обращается к `message Inventory` в файле `components/profile.dc`.
+
+```rust
+let name = "Алиса";
+let roles = vec!["Admin", "Moderator"];
+let card = dcl::message!("profile/Profile", { name, level: 25, roles }).await?;
+let reply = dcl::reply!(123456789, "profile/Profile", [name, 25, roles]).await?;
+let empty = dcl::render!("profile/Inventory", [vec![]]).await?;
+let modal = dcl::open_modal!("profile/Feedback").await?;
+```
+
+`[]` передаёт ноль аргументов. `[[]]` и `[vec![]]` передают один пустой список. Корневые макросы возвращают `serde_json::Value`. Сетевые запросы выполняют макросы в `dcl::discord`.
+
+→ [Ответы на взаимодействия, Poise, Serenity и кэш](docs/api.md) · [Примеры языка](tests/fixtures)
+
+<a id="benchmarks"></a>
+## Производительность
+
+Один рендер создаёт полный JSON сообщения или формы. В каждой серии выполнено 1000 последовательных вызовов. В смешанной серии шаблоны чередуются, каждый вызывается 250 раз.
+
+| Шаблон | Содержимое | 1 с кэшем | 1000 с кэшем | 1000 без кэша |
+| --- | --- | ---: | ---: | ---: |
+| [NotFound](components/profile.dc#L36) | Один текстовый блок | 3,29 мкс | 1,05 мс | 116,96 мс |
+| [Feedback](components/profile.dc#L40) | Форма с подписью и полем ввода | 12,81 мкс | 2,71 мс | 120,57 мс |
+| [PlayerProfile](components/profile.dc#L49) | Структура Player, условие, две роли и кнопка | 27,69 мкс | 9,13 мс | 130,36 мс |
+| [Expedition](components/expedition.dc) | Три задания, вложенные циклы наград, селект, кнопки и меню | 79,25 мкс | 36,03 мс | 173,37 мс |
+| Смешанная серия | По 250 вызовов каждого шаблона | — | **14,41 мс** | **144,60 мс** |
+
+Медиана 31 замера в одном потоке Tokio с отключённым наблюдением за файлами. Для замеров с кэшем каждый шаблон предварительно вызывается 100 раз. Для замеров без кэша отдельный движок очищает кэш шаблонов перед каждым вызовом. В сумму входят чтение и компиляция всего файла и построение JSON. Время очистки, кодирование в байты и сетевые запросы исключены. Файловый кэш ОС не сбрасывается.
+
+AMD Ryzen 5 5560U · Linux x86-64 · Rust 1.100.1 · профиль Cargo `bench`.
+
+```sh
+cargo bench --bench render
+```
+
+[Код измерений и входные данные](benches/render.rs) · [Все шаблоны](components)
+
+## Пакеты и диагностика
+
+Корневой пакет `dc-lang` сохраняет импорт `dcl`, функции и макросы. [dc-lang-runtime](crates/runtime) отвечает за файлы, кэш и перезагрузку через Tokio. Отключение `watch` оставляет ручную перезагрузку. Для работы только в памяти подключите [dc-lang-core](crates/core) напрямую без Tokio.
+
+[dc-lang-lsp](crates/lsp/README.ru.md) предоставляет общий сервер для IntelliJ Platform и VS Code. Команда `cargo build --release --locked -p dc-lang-lsp` собирает `target/release/dcl-lsp`. Протокол stdio и примеры запросов превью описаны в руководстве сервера.
+
+```rust
+let error = dc_lang_core::compile_detailed("message X { text(missing) }").unwrap_err();
+assert_eq!(error.code, "DC003");
+assert_eq!(error.start.character, 17);
+```
+
+`compile_detailed` возвращает первую ошибку компиляции. Диапазон полуоткрытый, позиции отсчитываются от нуля. Поле `byte` задаёт смещение в UTF-8, `line` и `character` подходят для LSP с UTF-16, `column` считает скалярные значения Unicode. Обычная функция `compile` сохраняет текстовый формат с нумерацией от единицы. Ошибки входных данных и рендеринга остаются текстовыми.
+
+## Разработка
+
+Версия языка `SPEC_VERSION` берётся из [снимка схемы](crates/core/schema.json). Исходная спецификация находится в соседнем репозитории `.github/spec`, общие примеры — в `dc-lang-examples`. Сборка использует локальные файлы. Для автономной работы с пустым кэшем заранее выполните `cargo fetch --locked` с доступом к реестру.
+
+```sh
+python3 tools/spec.py
+cargo test --workspace --locked --offline --all-features
+cargo test --workspace --locked --offline --no-default-features
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo doc --workspace --all-features --no-deps
+```
+
+При наличии соседних репозиториев выполните `python3 tools/spec.py --check`. После согласованного изменения спецификации или примеров выполните `python3 tools/spec.py --sync`, проверьте изменения таблиц, контрольных сумм в `spec.lock` и примеров в `tests/shared`, повторите тесты. Порядок будущей публикации — ядро, runtime, затем фасад.
+
+## Лицензия
+
+[Apache License 2.0](LICENSE)
+
+[version]: https://img.shields.io/badge/dc--lang-0.1.0-5865f2
+[rust]: https://img.shields.io/badge/Rust-2024-374151
+[manifest]: Cargo.toml
+[license]: https://img.shields.io/badge/license-Apache--2.0-286a92
+[license-file]: LICENSE

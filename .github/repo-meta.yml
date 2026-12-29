@@ -1,0 +1,12 @@
+description: Compile Discord Components V2 messages and modals from .dc templates with hot reload, typed parameters and a shared Serenity/Poise adapter.
+topics:
+  - rust
+  - discord
+  - discord-bot
+  - template-engine
+  - discord-components
+  - serenity-rs
+  - poise
+  - hot-reload
+  - tokio
+  - domain-specific-language

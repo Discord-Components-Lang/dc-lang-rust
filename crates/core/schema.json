@@ -1,0 +1,378 @@
+{
+  "version": "0.4.0",
+  "components": {
+    "message": {
+      "type": 0,
+      "fields": [],
+      "children": [
+        "text",
+        "section",
+        "media_gallery",
+        "file",
+        "separator",
+        "action_row",
+        "container",
+        "collapsible"
+      ]
+    },
+    "modal": {
+      "type": 0,
+      "fields": [
+        "title",
+        "custom_id"
+      ],
+      "children": [
+        "label",
+        "text"
+      ]
+    },
+    "action_row": {
+      "type": 1,
+      "fields": [],
+      "children": [
+        "button",
+        "overflow_menu",
+        "string_select",
+        "user_select",
+        "role_select",
+        "mentionable_select",
+        "channel_select"
+      ]
+    },
+    "button": {
+      "type": 2,
+      "fields": [
+        "title",
+        "custom_id",
+        "style",
+        "emoji",
+        "disabled",
+        "url",
+        "sku_id"
+      ],
+      "children": []
+    },
+    "string_select": {
+      "type": 3,
+      "fields": [
+        "custom_id",
+        "placeholder",
+        "min_values",
+        "max_values",
+        "required",
+        "disabled"
+      ],
+      "children": [
+        "option"
+      ]
+    },
+    "text_input": {
+      "type": 4,
+      "fields": [
+        "custom_id",
+        "style",
+        "placeholder",
+        "value",
+        "min_length",
+        "max_length",
+        "required"
+      ],
+      "children": []
+    },
+    "user_select": {
+      "type": 5,
+      "fields": [
+        "custom_id",
+        "placeholder",
+        "min_values",
+        "max_values",
+        "required",
+        "disabled",
+        "default_values"
+      ],
+      "children": []
+    },
+    "role_select": {
+      "type": 6,
+      "fields": [
+        "custom_id",
+        "placeholder",
+        "min_values",
+        "max_values",
+        "required",
+        "disabled",
+        "default_values"
+      ],
+      "children": []
+    },
+    "mentionable_select": {
+      "type": 7,
+      "fields": [
+        "custom_id",
+        "placeholder",
+        "min_values",
+        "max_values",
+        "required",
+        "disabled",
+        "default_values"
+      ],
+      "children": []
+    },
+    "channel_select": {
+      "type": 8,
+      "fields": [
+        "custom_id",
+        "placeholder",
+        "min_values",
+        "max_values",
+        "required",
+        "disabled",
+        "default_values",
+        "channel_types"
+      ],
+      "children": []
+    },
+    "section": {
+      "type": 9,
+      "fields": [],
+      "children": [
+        "text",
+        "thumbnail",
+        "button",
+        "overflow_menu"
+      ]
+    },
+    "text": {
+      "type": 10,
+      "fields": [
+        "content"
+      ],
+      "children": []
+    },
+    "thumbnail": {
+      "type": 11,
+      "fields": [
+        "url",
+        "description",
+        "spoiler",
+        "size"
+      ],
+      "children": []
+    },
+    "media_gallery": {
+      "type": 12,
+      "fields": [],
+      "children": [
+        "media"
+      ]
+    },
+    "file": {
+      "type": 13,
+      "fields": [
+        "url",
+        "spoiler"
+      ],
+      "children": []
+    },
+    "separator": {
+      "type": 14,
+      "fields": [
+        "divider",
+        "spacing"
+      ],
+      "children": []
+    },
+    "container": {
+      "type": 17,
+      "fields": [
+        "color",
+        "spoiler"
+      ],
+      "children": [
+        "text",
+        "section",
+        "media_gallery",
+        "file",
+        "separator",
+        "action_row",
+        "collapsible"
+      ]
+    },
+    "label": {
+      "type": 18,
+      "fields": [
+        "title",
+        "description"
+      ],
+      "children": [
+        "text_input",
+        "file_upload",
+        "radio_group",
+        "checkbox_group",
+        "checkbox",
+        "color_picker",
+        "string_select",
+        "user_select",
+        "role_select",
+        "mentionable_select",
+        "channel_select"
+      ]
+    },
+    "file_upload": {
+      "type": 19,
+      "fields": [
+        "custom_id",
+        "min_values",
+        "max_values",
+        "required",
+        "file_types"
+      ],
+      "children": []
+    },
+    "radio_group": {
+      "type": 21,
+      "fields": [
+        "custom_id",
+        "required"
+      ],
+      "children": [
+        "option"
+      ]
+    },
+    "checkbox_group": {
+      "type": 22,
+      "fields": [
+        "custom_id",
+        "required",
+        "min_values",
+        "max_values"
+      ],
+      "children": [
+        "option"
+      ]
+    },
+    "checkbox": {
+      "type": 23,
+      "fields": [
+        "custom_id",
+        "default"
+      ],
+      "children": []
+    },
+    "collapsible": {
+      "type": 24,
+      "fields": [],
+      "children": [
+        "item"
+      ]
+    },
+    "overflow_menu": {
+      "type": 25,
+      "fields": [],
+      "children": [
+        "group"
+      ]
+    },
+    "menu_action_item": {
+      "type": 26,
+      "fields": [
+        "title",
+        "custom_id",
+        "style",
+        "description",
+        "url",
+        "emoji",
+        "disabled"
+      ],
+      "children": []
+    },
+    "color_picker": {
+      "type": 28,
+      "fields": [
+        "custom_id",
+        "default",
+        "required"
+      ],
+      "children": []
+    },
+    "media": {
+      "type": 0,
+      "fields": [
+        "url",
+        "description",
+        "spoiler"
+      ],
+      "children": []
+    },
+    "option": {
+      "type": 0,
+      "fields": [
+        "title",
+        "value",
+        "description",
+        "default",
+        "emoji"
+      ],
+      "children": []
+    },
+    "item": {
+      "type": 0,
+      "fields": [
+        "title",
+        "description",
+        "expanded"
+      ],
+      "children": [
+        "text",
+        "section",
+        "media_gallery",
+        "file",
+        "separator",
+        "action_row"
+      ]
+    },
+    "group": {
+      "type": 0,
+      "fields": [
+        "title"
+      ],
+      "children": [
+        "menu_action_item"
+      ]
+    }
+  },
+  "buttons": [
+    "primary",
+    "secondary",
+    "success",
+    "danger",
+    "link",
+    "premium"
+  ],
+  "inputs": [
+    "short",
+    "paragraph"
+  ],
+  "channels": {
+    "TEXT": 0,
+    "DM": 1,
+    "VOICE": 2,
+    "GROUP_DM": 3,
+    "CATEGORY": 4,
+    "ANNOUNCEMENT": 5,
+    "ANNOUNCEMENT_THREAD": 10,
+    "PUBLIC_THREAD": 11,
+    "PRIVATE_THREAD": 12,
+    "STAGE_VOICE": 13,
+    "DIRECTORY": 14,
+    "FORUM": 15,
+    "MEDIA": 16
+  },
+  "sizes": [
+    "LARGE_RESPONSIVE",
+    "LARGE",
+    "MEDIUM_RESPONSIVE",
+    "MEDIUM",
+    "SMALL"
+  ]
+}

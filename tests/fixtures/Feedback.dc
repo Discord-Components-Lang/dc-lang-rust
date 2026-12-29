@@ -1,0 +1,11 @@
+modal TestFeedback(title="Обратная связь", custom_id="dc_preview_feedback") {
+	label("Сообщение") {
+		short("message", max_length=1000)
+	}
+	label("Подробности", description="Укажите, что можно улучшить") {
+		paragraph("details", max_length=500, required=false)
+	}
+	label("Канал") {
+		channel_select("channel", channel_types=[TEXT, ANNOUNCEMENT, FORUM], required=false)
+	}
+}

@@ -1,0 +1,72 @@
+
+message Profile(
+	name: String,
+	level: Int = 1,
+	roles: List<String> = []
+) {
+    container(
+		color=hex("#5865F2")
+	) {
+        text("## $name")
+        text("""
+			Level:
+			> $level
+		""")
+
+        for entry in roles {
+			text(entry)
+		}
+
+        action_row {
+			primary(title="Refresh", custom_id="refresh")
+		}
+    }
+}
+
+message Inventory(
+	items: List<String>
+) {
+    for entry in items {
+		text(entry)
+	} else {
+		text("Empty")
+	}
+}
+
+message NotFound {
+	text("User not found")
+}
+
+modal Feedback(
+	title="Отзыв",
+	custom_id="feedback"
+) {
+    label(title="Your feedback") {
+		paragraph("comment")
+	}
+}
+
+struct Player {
+	name: String
+	level: Int
+	is_premium: Bool
+	roles: List<String>
+}
+
+message PlayerProfile(player: Player) {
+	container(color=hex("#5865F2")) {
+		text("## ${player.name}")
+		text("Level: ${player.level}")
+		if player.is_premium {
+			text("Premium")
+		}
+		for entry in player.roles {
+			text("• $entry")
+		} else {
+			text("No roles")
+		}
+		action_row {
+			primary(title="Refresh", custom_id="refresh")
+		}
+	}
+}

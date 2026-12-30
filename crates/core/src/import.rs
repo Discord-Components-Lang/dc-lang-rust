@@ -85,7 +85,61 @@ fn choice<'a>(v: &Value, names: &[&'a str], offset: u64, path: &str) -> Result<&
         .copied()
         .ok_or_else(|| Error(format!("{path}: unsupported code {v}")))
 }
+// Some chat clients escape Markdown line endings, indentation and code spans.
+// Only decode that envelope when its opening brace cannot be valid JSON.
+fn chat_json(raw: &str) -> std::borrow::Cow<'_, str> {
+    let mut lines = raw.trim().lines();
+    if lines.next() != Some("{\\") {
+        return raw.into();
+    }
+    let mut text = String::from("{\n");
+    for line in lines {
+        let line = line.strip_suffix('\\').unwrap_or(line);
+        let line = line.strip_prefix("&#x20;").unwrap_or(line);
+        text.push_str(&line.replace("\\`", "`"));
+        text.push('\n');
+    }
+    text.into()
+}
+
+// Editor-only metadata is safe to remove only at its neutral values.
+// Empty action sets are routing placeholders. DC cannot run editor actions.
+fn message_metadata(root: &mut Value) -> Result<Option<Obj>> {
+    let obj = root.as_object_mut().unwrap();
+    for (key, neutral) in [
+        ("content", json!("")),
+        ("tts", json!(false)),
+        ("embeds", json!([])),
+        ("variables", json!("expr")),
+    ] {
+        if let Some(value) = obj.remove(key) {
+            require(
+                value == neutral,
+                format!("$.{key}: unsupported message metadata"),
+            )?;
+        }
+    }
+    let Some(actions) = obj.remove("actions") else {
+        return Ok(None);
+    };
+    let Value::Object(sets) = actions else {
+        return fail("$.actions: expected object");
+    };
+    for (id, set) in &sets {
+        require(
+            set["actions"].as_array().is_some_and(Vec::is_empty),
+            format!("$.actions.{id}.actions: only empty action sets can be imported"),
+        )?;
+        require(
+            set.as_object().is_some_and(|o| o.len() == 1),
+            format!("$.actions.{id}: unsupported action metadata"),
+        )?;
+    }
+    Ok(Some(sets))
+}
+
 struct Import {
+    actions: Option<Obj>,
     schema: Value,
     modal: bool,
     ids: HashSet<u64>,
@@ -206,6 +260,28 @@ impl Import {
             _ => {}
         }
         let k = kind.as_str();
+        if BUTTONS.contains(&k) {
+            let button = v.as_object_mut().unwrap();
+            if let Some(value) = button.remove("action_set_id") {
+                let key = format!("{path}.action_set_id");
+                let id = string(&value, &key)?;
+                require(
+                    !button.contains_key("custom_id"),
+                    format!("{key}: conflicts with custom_id"),
+                )?;
+                require(
+                    self.actions
+                        .as_mut()
+                        .and_then(|sets| sets.remove(id))
+                        .is_some(),
+                    format!("{key}: missing or repeated action set"),
+                )?;
+                button.insert("custom_id".into(), value);
+            }
+            if button.get("label").is_some_and(|v| v == "") && button.contains_key("emoji") {
+                button.remove("label");
+            }
+        }
         let fields =
             component_fields(parent, k, self.modal).map_err(|e| Error(format!("{path}: {e}")))?;
         let mut args = vec![];
@@ -322,7 +398,8 @@ fn compare(a: &Value, b: &Value, path: &str) -> Result<()> {
 /// Convert a Components V2 message or modal to a checked literal template named Imported.
 pub fn import_json(raw: &str) -> Result<String> {
     require(raw.len() <= LIMIT, "$: JSON exceeds 1 MiB")?;
-    let mut parser = serde_json::Deserializer::from_str(raw);
+    let text = chat_json(raw);
+    let mut parser = serde_json::Deserializer::from_str(&text);
     let mut root = Depth(0).deserialize(&mut parser)?;
     parser.end()?;
     require(root.is_object(), "$: expected payload object")?;
@@ -341,6 +418,11 @@ pub fn import_json(raw: &str) -> Result<String> {
         "message Imported {\n".into()
     };
     let mut state = Import {
+        actions: if modal {
+            None
+        } else {
+            message_metadata(&mut root)?
+        },
         schema: serde_json::from_str(SCHEMA_JSON)?,
         modal,
         ids: HashSet::new(),
@@ -355,6 +437,9 @@ pub fn import_json(raw: &str) -> Result<String> {
         &mut out,
     )?;
     out.push_str("}\n");
+    if let Some((id, _)) = state.actions.as_ref().and_then(|sets| sets.iter().next()) {
+        return fail(format!("$.actions.{id}: unreferenced action set"));
+    }
     out.insert_str(0, &state.constants.concat());
     let rendered = compile(&out)
         .and_then(|p| p.render("Imported", ()))

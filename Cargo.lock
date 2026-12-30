@@ -13,7 +13,7 @@ dependencies = [
 
 [[package]]
 name = "dc-lang"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "dc-lang-core",
  "dc-lang-runtime",
@@ -24,7 +24,7 @@ dependencies = [
 
 [[package]]
 name = "dc-lang-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "logos",
  "serde",
@@ -41,7 +41,7 @@ dependencies = [
 
 [[package]]
 name = "dc-lang-runtime"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "dc-lang-core",
  "serde",

@@ -68,3 +68,49 @@ fn literals_and_ids() {
         .unwrap()
     );
 }
+
+#[test]
+fn editor_export() {
+    let raw = r#"{
+ "content":"","tts":false,"variables":"expr","embeds":[],"flags":32768,
+ "components":[{"type":17,"components":[
+ {"type":9,"components":[{"type":10,"content":"`voice`"}],
+ "accessory":{"type":2,"style":2,"label":"","emoji":{"name":"go","id":"123","animated":false},"action_set_id":"42"}}
+ ]}],"actions":{"42":{"actions":[]}}
+}"#;
+    let source = import_json(raw).unwrap();
+    let marked = raw.replace('\n', "\\\n&#x20;").replace('`', "\\`");
+    assert_eq!(source, import_json(&marked).unwrap());
+    let payload = compile(&source).unwrap().render("Imported", ()).unwrap();
+    let button = &payload["components"][0]["components"][0]["accessory"];
+    assert_eq!(button["custom_id"], "42");
+    assert!(button.get("label").is_none());
+    assert_eq!(source, import_json(&payload.to_string()).unwrap());
+    for (from, to, path) in [
+        (
+            r#""actions":[]"#,
+            r#""actions":[{}]"#,
+            "$.actions.42.actions",
+        ),
+        (r#""42":{"#, r#""43":{"#, "accessory.action_set_id"),
+        (
+            r#""label":"""#,
+            r#""custom_id":"x""#,
+            "accessory.action_set_id",
+        ),
+        (r#""embeds":[]"#, r#""embeds":[{}]"#, "$.embeds"),
+        (
+            r#""variables":"expr""#,
+            r#""variables":"other""#,
+            "$.variables",
+        ),
+    ] {
+        assert!(
+            import_json(&raw.replace(from, to))
+                .unwrap_err()
+                .0
+                .contains(path),
+            "{path}"
+        );
+    }
+}

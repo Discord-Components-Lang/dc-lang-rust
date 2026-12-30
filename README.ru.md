@@ -54,7 +54,7 @@ let data = dcl::render!("profile/PlayerProfile", {
 <a id="install"></a>
 ## Подключение
 
-После публикации на crates.io выполните `cargo add dc-lang@0.1.1 --rename dcl`. [Библиотека Python](https://github.com/Discord-Components-Lang/dc-lang-python) использует тот же пакет dc-lang-core.
+После публикации на crates.io выполните `cargo add dc-lang@0.1.2 --rename dcl`. [Библиотека Python](https://github.com/Discord-Components-Lang/dc-lang-python) использует тот же пакет dc-lang-core.
 
 Если каталог библиотеки находится рядом с проектом бота, добавьте в его `Cargo.toml` следующие зависимости. Для сборки нужен Rust с поддержкой edition 2024 и let chains. Проверено на Rust 1.100.1.
 
@@ -140,7 +140,7 @@ cargo doc --workspace --all-features --no-deps
 
 [Apache License 2.0](LICENSE)
 
-[version]: https://img.shields.io/badge/dc--lang-0.1.1-5865f2
+[version]: https://img.shields.io/badge/dc--lang-0.1.2-5865f2
 [rust]: https://img.shields.io/badge/Rust-2024-374151
 [manifest]: Cargo.toml
 [license]: https://img.shields.io/badge/license-Apache--2.0-286a92
@@ -161,3 +161,5 @@ cargo doc --workspace --all-features --no-deps
 | size, spacing, channel_types, file_types | Имена перечислений или расширения |
 
 Прочие допустимые параметры сохраняют имена, отсутствующие остаются пропущенными. Числовые id компонентов необязательны, положительны и уникальны при наличии. Рендерер нумерует их заново. custom_id сохраняются. Результат содержит литералы, восстановить циклы, переменные и комментарии нельзя. Лимиты — 1 МиБ, глубина 32, до 512 узлов и обычные ограничения рендера. Повторные ключи, дополнительные поля, другие флаги, обёртки ответов и значения, меняющиеся при рендере (например, текстовые псевдонимы emoji), вызывают ошибку.
+
+В экспорте редактора допустимы пустые content и embeds, tts=false и variables="expr". У кнопки с эмодзи пустая подпись опускается. Каждый action_set_id должен ссылаться на отдельную запись с пустым массивом actions и становится custom_id. Непустые действия, отсутствующие ссылки и конфликты вызывают ошибку. Обработчики кнопок реализуются в боте.

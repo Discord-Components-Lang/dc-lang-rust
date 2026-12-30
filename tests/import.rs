@@ -114,3 +114,35 @@ fn editor_export() {
         );
     }
 }
+
+#[test]
+fn editor_select_menu_webhook() {
+    let raw = r#"{
+ "username":"demo","avatar_url":"https://example.org/avatar.png",
+ "components":[{"type":1,"components":[{"type":3,"id":15,"options":[{"label":"A","action_set_id":"77"}]}]},
+ {"type":1,"components":[{"type":25,"groups":[{"label":"More","components":[{"type":26,"style":1,"label":"Edit","action_set_id":"88"}]}]}]}],
+ "actions":{"77":{"actions":[]},"88":{"actions":[]}}
+}"#;
+    let source = import_json(raw).unwrap();
+    let marked = raw
+        .replace('\n', "\\\n&#x20;")
+        .replace("https:", "https\\:");
+    assert_eq!(source, import_json(&marked).unwrap());
+    assert!(source.contains("https://example.org/avatar.png"));
+    assert!(source.contains("username=\"demo\""));
+    let result = compile(&source).unwrap().render("Imported", ()).unwrap();
+    let select = &result["components"][0]["components"][0];
+    assert_eq!(select["custom_id"], "select_15");
+    assert_eq!(select["options"][0]["value"], "77");
+    assert_eq!(
+        result["components"][1]["components"][0]["groups"][0]["components"][0]["custom_id"],
+        "88"
+    );
+    assert!(result.get("username").is_none());
+    assert!(
+        import_json(&raw.replace(r#""label":"A""#, r#""label":"A","value":"x""#))
+            .unwrap_err()
+            .0
+            .contains("conflicts with value")
+    );
+}

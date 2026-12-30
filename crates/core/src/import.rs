@@ -96,7 +96,7 @@ fn chat_json(raw: &str) -> std::borrow::Cow<'_, str> {
     for line in lines {
         let line = line.strip_suffix('\\').unwrap_or(line);
         let line = line.strip_prefix("&#x20;").unwrap_or(line);
-        text.push_str(&line.replace("\\`", "`"));
+        text.push_str(&line.replace("\\`", "`").replace("\\://", "://"));
         text.push('\n');
     }
     text.into()
@@ -226,6 +226,7 @@ impl Import {
     ) -> Result<()> {
         self.count += 1;
         require(self.count <= 512, format!("{path}: too many nodes"))?;
+        let component_id = v["id"].as_u64();
         let mut kind = match parent {
             "string_select" | "radio_group" | "checkbox_group" => "option",
             "media_gallery" => "media",
@@ -260,14 +261,29 @@ impl Import {
             _ => {}
         }
         let k = kind.as_str();
-        if BUTTONS.contains(&k) {
-            let button = v.as_object_mut().unwrap();
-            if let Some(value) = button.remove("action_set_id") {
+        if k == "string_select"
+            && v.get("custom_id").is_none()
+            && v["options"]
+                .as_array()
+                .is_some_and(|options| options.iter().any(|o| o.get("action_set_id").is_some()))
+        {
+            let id = component_id.ok_or_else(|| {
+                Error(format!("{path}.id: required to generate select custom_id"))
+            })?;
+            v["custom_id"] = json!(format!("select_{id}"));
+        }
+        let option = parent == "string_select" && k == "option";
+        if BUTTONS.contains(&k) || k == "menu_action_item" || option {
+            let obj = v
+                .as_object_mut()
+                .ok_or_else(|| Error(format!("{path}: expected object")))?;
+            if let Some(value) = obj.remove("action_set_id") {
                 let key = format!("{path}.action_set_id");
                 let id = string(&value, &key)?;
+                let target = if option { "value" } else { "custom_id" };
                 require(
-                    !button.contains_key("custom_id"),
-                    format!("{key}: conflicts with custom_id"),
+                    !obj.contains_key(target),
+                    format!("{key}: conflicts with {target}"),
                 )?;
                 require(
                     self.actions
@@ -276,10 +292,13 @@ impl Import {
                         .is_some(),
                     format!("{key}: missing or repeated action set"),
                 )?;
-                button.insert("custom_id".into(), value);
+                obj.insert(target.into(), value);
             }
-            if button.get("label").is_some_and(|v| v == "") && button.contains_key("emoji") {
-                button.remove("label");
+            if BUTTONS.contains(&k)
+                && obj.get("label").is_some_and(|v| v == "")
+                && obj.contains_key("emoji")
+            {
+                obj.remove("label");
             }
         }
         let fields =
@@ -417,6 +436,23 @@ pub fn import_json(raw: &str) -> Result<String> {
         require(root["flags"] == 32768, "$.flags: expected 32768")?;
         "message Imported {\n".into()
     };
+    // Sender overrides belong to webhook transport, outside the rendered message.
+    let mut sender = Vec::new();
+    if !modal {
+        for field in ["username", "avatar_url"] {
+            if let Some(value) = root.as_object_mut().unwrap().remove(field) {
+                string(&value, &format!("$.{field}"))?;
+                sender.push(format!("{field}={value}"));
+            }
+        }
+        if !sender.is_empty() {
+            out.pop();
+            out.push_str(&format!(
+                " // Webhook only (set separately): {}\n",
+                sender.join(", ")
+            ));
+        }
+    }
     let mut state = Import {
         actions: if modal {
             None
@@ -441,6 +477,7 @@ pub fn import_json(raw: &str) -> Result<String> {
         return fail(format!("$.actions.{id}: unreferenced action set"));
     }
     out.insert_str(0, &state.constants.concat());
+
     let rendered = compile(&out)
         .and_then(|p| p.render("Imported", ()))
         .map_err(|e| Error(format!("$.components: {e}")))?;

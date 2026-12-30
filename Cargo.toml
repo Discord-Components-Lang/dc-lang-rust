@@ -3,15 +3,15 @@ members = ["crates/core", "crates/runtime", "crates/lsp"]
 resolver = "3"
 
 [workspace.dependencies]
-dc-lang-core = { version = "=0.1.2", path = "crates/core" }
-dc-lang-runtime = { version = "=0.1.2", path = "crates/runtime", default-features = false }
+dc-lang-core = { version = "=0.1.3", path = "crates/core" }
+dc-lang-runtime = { version = "=0.1.3", path = "crates/runtime", default-features = false }
 serde = "1"
 serde_json = "1"
 tokio = { version = "1", features = ["rt", "time", "sync", "fs"] }
 
 [package]
 name = "dc-lang"
-version = "0.1.2"
+version = "0.1.3"
 license = "Apache-2.0"
 repository = "https://github.com/Discord-Components-Lang/dc-lang-rust"
 description = "Compile and render Discord Components V2 messages and modals from .dc templates."

@@ -54,7 +54,7 @@ let data = dcl::render!("profile/PlayerProfile", {
 <a id="install"></a>
 ## Install
 
-After publication on crates.io, run `cargo add dc-lang@0.1.2 --rename dcl`. The [Python binding](https://github.com/Discord-Components-Lang/dc-lang-python) uses the same dc-lang-core crate.
+After publication on crates.io, run `cargo add dc-lang@0.1.3 --rename dcl`. The [Python binding](https://github.com/Discord-Components-Lang/dc-lang-python) uses the same dc-lang-core crate.
 
 If the library and your bot are in sibling directories, add these dependencies to your bot's `Cargo.toml`. Use a Rust toolchain that supports edition 2024 and let chains. Tested with Rust 1.100.1.
 
@@ -140,7 +140,7 @@ With sibling repositories run `python3 tools/spec.py --check`. After an intentio
 
 [Apache License 2.0](LICENSE)
 
-[version]: https://img.shields.io/badge/dc--lang-0.1.2-5865f2
+[version]: https://img.shields.io/badge/dc--lang-0.1.3-5865f2
 [rust]: https://img.shields.io/badge/Rust-2024-374151
 [manifest]: Cargo.toml
 [license]: https://img.shields.io/badge/license-Apache--2.0-286a92
@@ -152,4 +152,6 @@ Run `cargo run --locked --bin dc-import -- payload.json output.dc` or pipe JSON 
 
 Accepts UTF-8 Components V2 messages and modals up to 1 MiB, depth 32 and 512 nodes. Missing message flags default to 32768 and menu action style to 1. Numeric component IDs are optional, positive and unique when present, then regenerated. Routing, entity and emoji IDs are preserved. Other missing optional fields stay absent. The importer checks compilation and rendering, rejecting duplicate keys, extra fields and lossy conversions. Only literals can be recovered.
 
-Editor exports may include empty content and embeds, tts=false and variables="expr". Emoji buttons can omit the label or use an empty one. Each action_set_id must reference a unique empty entry in actions and becomes custom_id. Nonempty actions, dangling references and conflicts are rejected. Only the routing IDs transfer. The bot must implement the handlers.
+Editor exports may include empty content and embeds, tts=false and variables="expr". Emoji buttons can omit the label or use an empty one. Each action_set_id must reference a unique empty entry in actions and becomes custom_id on buttons and menu actions or value on select options. Nonempty actions, dangling references and conflicts are rejected. Only the routing IDs transfer. The bot must implement the handlers.
+
+An editor string select with these options and no custom_id uses select_<id> from its numeric ID. Webhook username and avatar_url are retained in a source comment. Pass them separately when sending.

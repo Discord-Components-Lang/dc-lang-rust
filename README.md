@@ -145,3 +145,9 @@ With sibling repositories run `python3 tools/spec.py --check`. After an intentio
 [manifest]: Cargo.toml
 [license]: https://img.shields.io/badge/license-Apache--2.0-286a92
 [license-file]: LICENSE
+
+## Import Discord JSON locally
+
+Run `cargo run --locked --bin dc-import -- payload.json output.dc` or pipe JSON into `dc-import` (omitted paths and `-` mean standard streams). Use `dcl::import_json(raw)?` or `dcl::import_file(path)?` and render the generated `Imported` template with no arguments. See [sources](tests/import) and [payloads](tests/shared/expected).
+
+Accepts UTF-8 Components V2 messages and modals up to 1 MiB, depth 32 and 512 nodes. Missing message flags default to 32768 and menu action style to 1. Numeric component IDs are optional, positive and unique when present, then regenerated. Routing, entity and emoji IDs are preserved. Other missing optional fields stay absent. The importer checks compilation and rendering, rejecting duplicate keys, extra fields and lossy conversions. Only literals can be recovered.

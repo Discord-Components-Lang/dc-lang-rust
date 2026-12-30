@@ -6,6 +6,8 @@ use serde_json::{Map, json};
 use std::collections::{HashMap, HashSet};
 
 mod components;
+mod import;
+pub use import::{import_file, import_json, import_reader};
 #[rustfmt::skip]
 mod schema;
 pub use schema::SPEC_VERSION;

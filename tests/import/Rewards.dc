@@ -1,0 +1,11 @@
+message Imported {
+    container(color=5793266) {
+        text(content="## Награды Ada 🌟")
+        text(content="💎 Premium")
+        text(content="0 · Gold × 3")
+        text(content="1 · Silver × 5")
+        action_row {
+            primary(title="Обновить", custom_id="refresh")
+        }
+    }
+}

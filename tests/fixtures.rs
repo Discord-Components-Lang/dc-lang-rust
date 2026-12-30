@@ -25,6 +25,11 @@ fn all_examples() {
             let payload = program
                 .render(name, args)
                 .unwrap_or_else(|e| panic!("{path:?} {name} {e}"));
+            let dc = import_json(&payload.to_string()).unwrap_or_else(|e| panic!("{name} {e}"));
+            assert_eq!(
+                compile(&dc).unwrap().render("Imported", ()).unwrap(),
+                payload
+            );
             assert!(payload["components"].is_array());
             assert!(!payload.to_string().contains(":null"), "{path:?} {name}");
             n += 1;

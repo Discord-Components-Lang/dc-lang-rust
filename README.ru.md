@@ -145,3 +145,19 @@ cargo doc --workspace --all-features --no-deps
 [manifest]: Cargo.toml
 [license]: https://img.shields.io/badge/license-Apache--2.0-286a92
 [license-file]: LICENSE
+
+## Импорт Discord JSON
+
+`cargo run --locked --bin dc-import -- payload.json result.dc` читает UTF-8 и записывает исходник только после проверки. Пропущенный путь или `-` означает stdin или stdout. В Rust используйте `dcl::import_json(raw)?` или `dcl::import_file(path)?`, затем `dcl::compile(&source)?.render("Imported", ())?`. Всё выполняется локально. [Парные примеры](tests/import) соответствуют [экспорту](tests/shared/expected).
+
+| Discord | Исходник |
+|---|---|
+| components и flags 32768 (по умолчанию) | message Imported |
+| title, custom_id, components | modal Imported с явным заголовком |
+| type и style | Вызов по схеме, включая стили кнопок и полей. Для действия меню пропущенный style равен 1 |
+| components, options, items, groups, component, accessory | Вложенные блоки в порядке массива, аксессуар после текста |
+| label, accent_color, media.url или file.url | title, color, url |
+| emoji, default_values | Строка эмодзи и типизированные константы списков с исходными строковыми ID |
+| size, spacing, channel_types, file_types | Имена перечислений или расширения |
+
+Прочие допустимые параметры сохраняют имена, отсутствующие остаются пропущенными. Числовые id компонентов необязательны, положительны и уникальны при наличии. Рендерер нумерует их заново. custom_id сохраняются. Результат содержит литералы, восстановить циклы, переменные и комментарии нельзя. Лимиты — 1 МиБ, глубина 32, до 512 узлов и обычные ограничения рендера. Повторные ключи, дополнительные поля, другие флаги, обёртки ответов и значения, меняющиеся при рендере (например, текстовые псевдонимы emoji), вызывают ошибку.

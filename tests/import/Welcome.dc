@@ -1,0 +1,6 @@
+message Imported {
+    text(content="Hello, Ada!")
+    action_row {
+        success(title="Join", custom_id="join")
+    }
+}

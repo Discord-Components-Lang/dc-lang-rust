@@ -1,0 +1,5 @@
+modal Imported(title="Feedback", custom_id="feedback") {
+    label(title="Your feedback") {
+        paragraph(custom_id="comment")
+    }
+}

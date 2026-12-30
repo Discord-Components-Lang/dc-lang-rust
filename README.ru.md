@@ -54,6 +54,8 @@ let data = dcl::render!("profile/PlayerProfile", {
 <a id="install"></a>
 ## Подключение
 
+После публикации на crates.io выполните `cargo add dc-lang@0.1.0 --rename dcl`. [Библиотека Python](https://github.com/Discord-Components-Lang/dc-lang-python) использует тот же пакет dc-lang-core.
+
 Если каталог библиотеки находится рядом с проектом бота, добавьте в его `Cargo.toml` следующие зависимости. Для сборки нужен Rust с поддержкой edition 2024 и let chains. Проверено на Rust 1.100.1.
 
 ```toml

@@ -1,0 +1,44 @@
+name: Publish to crates.io
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crates-io-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check release tag against all three package versions
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          cargo metadata --locked --no-deps --format-version 1 |
+            jq -e --arg version "$version" '
+              [.packages[] | select(.name == "dc-lang-core" or .name == "dc-lang-runtime" or .name == "dc-lang")]
+              | length == 3 and all(.version == $version)
+            ' || { echo "::error::Release tag must match all three crate versions (optional v prefix)"; exit 1; }
+
+      - run: cargo test --locked --workspace --all-features
+      - run: cargo test --locked --workspace --no-default-features
+      - run: cargo publish --locked --dry-run -p dc-lang-core -p dc-lang-runtime -p dc-lang
+
+      - name: Publish core, runtime and dc-lang
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          if [[ -z "$CARGO_REGISTRY_TOKEN" ]]; then
+            echo "::error::Set the CARGO_REGISTRY_TOKEN Actions secret before publishing"
+            exit 1
+          fi
+          cargo publish --locked -p dc-lang-core -p dc-lang-runtime -p dc-lang

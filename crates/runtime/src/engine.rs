@@ -161,7 +161,7 @@ struct Slot {
 #[derive(Default)]
 struct Revision {
     missing: bool,
-    source: Option<String>,
+    source: Option<Arc<Sources>>,
     error: Option<Error>,
 }
 impl Slot {
@@ -200,14 +200,6 @@ fn key(name: &str) -> Result<&str> {
     )?;
     Ok(name)
 }
-async fn parse(s: String) -> Result<(String, Result<Program>)> {
-    tokio::task::spawn_blocking(move || {
-        let p = compile(&s);
-        (s, p)
-    })
-    .await
-    .map_err(|e| Error(e.to_string()))
-}
 impl Engine {
     /// Construct an engine with the default watcher policy.
     pub async fn new(root: impl Into<PathBuf>) -> Result<Self> {
@@ -234,13 +226,22 @@ impl Engine {
             .or_default()
             .clone()
     }
-    async fn read(&self, k: &str) -> Result<String> {
-        let path = tokio::fs::canonicalize(self.0.root.join(format!("{k}.dc"))).await?;
-        require(
-            path.starts_with(&self.0.root) && tokio::fs::metadata(&path).await?.is_file(),
-            "file outside template directory",
-        )?;
-        Ok(tokio::fs::read_to_string(path).await?)
+    async fn parse(
+        &self,
+        k: &str,
+        previous: Option<Arc<Sources>>,
+    ) -> Result<Option<(Arc<Sources>, Program)>> {
+        let root = self.0.root.clone();
+        let entry = format!("{k}.dc");
+        tokio::task::spawn_blocking(move || {
+            if previous.is_some_and(|s| s.unchanged(&root)) {
+                return Ok(None);
+            }
+            let (sources, p) = Sources::load(&root, &entry).map_err(|d| Error(d.to_string()))?;
+            Ok(Some((Arc::new(sources), p)))
+        })
+        .await
+        .map_err(|e| Error(e.to_string()))?
     }
     /// Render by file and declaration, e.g. `admin/profile/Profile`.
     pub async fn render(&self, path: &str, args: impl Serialize) -> Result<Value> {
@@ -267,12 +268,7 @@ impl Engine {
             return run(&p);
         }
         self.0.misses.fetch_add(1, Relaxed);
-        let source = self
-            .read(k)
-            .await
-            .map_err(|e| Error(format!("{k}.dc: {e}")))?;
-        let (source, compiled) = parse(source).await?;
-        let p = compiled.map_err(|e| Error(format!("{k}.dc:{e}")))?;
+        let (source, p) = self.parse(k, None).await?.unwrap();
         let result = run(&p)?;
         *rev = Revision {
             missing: false,
@@ -286,19 +282,15 @@ impl Engine {
         let mut rev = slot.writer.lock().await;
         rev.missing = false;
         let result: Result<()> = async {
-            let source = match self.read(k).await {
-                Ok(s) => s,
-                Err(e) => {
-                    rev.source = None;
-                    return Err(e);
-                }
+            let previous = if force || rev.error.is_some() {
+                None
+            } else {
+                rev.source.clone()
             };
-            if !force && rev.source.as_ref() == Some(&source) {
+            let Some((source, p)) = self.parse(k, previous).await? else {
                 return Ok(());
-            }
-            let (source, p) = parse(source).await?;
+            };
             rev.source = Some(source);
-            let p = p?;
             p.validate_defaults()?;
             *slot.snapshot.write().unwrap() = Some(Arc::new(p));
             rev.error = None;
@@ -319,10 +311,17 @@ impl Engine {
     pub async fn last_error(&self, file: &str) -> Result<Option<Error>> {
         Ok(self.slot(key(file)?).writer.lock().await.error.clone())
     }
-    /// Force compilation, preserving the previous program on failure.
+    /// Refresh the file and all cached dependents. Preserve good snapshots on failure.
     pub async fn reload(&self, file: &str) -> Result<()> {
         let k = key(file)?;
-        self.refresh(k, &self.slot(k), true).await
+        let mut result = self.refresh(k, &self.slot(k), true).await;
+        let path = format!("{k}.dc");
+        for (name, slot) in self.slots() {
+            if slot.get().is_some_and(|p| p.depends_on(&path)) {
+                result = result.and(self.refresh(&name, &slot, true).await);
+            }
+        }
+        result
     }
     /// Reload all cached files, returning the first error after processing them.
     pub async fn reload_all(&self) -> Result<()> {
@@ -357,9 +356,15 @@ impl Engine {
         }
         Ok(())
     }
-    /// Drop one cached file, leaving ongoing readers alone.
+    /// Drop a file and its cached dependents, leaving ongoing readers alone.
     pub fn invalidate(&self, file: &str) -> Result<()> {
-        self.0.files.write().unwrap().remove(key(file)?);
+        let k = key(file)?;
+        let path = format!("{k}.dc");
+        self.0
+            .files
+            .write()
+            .unwrap()
+            .retain(|name, slot| name != k && !slot.get().is_some_and(|p| p.depends_on(&path)));
         Ok(())
     }
     /// Forget all loaded programs.

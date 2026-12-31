@@ -2,6 +2,7 @@
 mod document;
 mod features;
 mod index;
+mod workspace;
 use document::{Document, offset};
 use serde_json::{Value as V, json};
 use std::{
@@ -39,6 +40,8 @@ fn version(p: &V) -> Result<i32> {
 
 #[derive(Default)]
 struct Server {
+    workspace: workspace::Workspace,
+    pending: Vec<V>,
     initialized: bool,
     shutdown: bool,
     docs: HashMap<String, Document>,
@@ -56,10 +59,12 @@ impl Server {
                 return Err(invalid());
             }
             self.initialized = true;
+            self.workspace.roots = workspace::roots(p);
+            self.workspace.refresh();
             return Ok(
                 json!({"serverInfo":{"name":"dcl-lsp","version":env!("CARGO_PKG_VERSION")},"capabilities":{
                     "positionEncoding":"utf-16","textDocumentSync":{"openClose":true,"change":2},
-                    "completionProvider":{"triggerCharacters":[".","$","{","(",",",":","="]},
+                    "completionProvider":{"triggerCharacters":["/","\"",".","$","{","(",",",":","="]},
                     "hoverProvider":true,"signatureHelpProvider":{"triggerCharacters":["(",",","="]},
                     "definitionProvider":true,"referencesProvider":true,"renameProvider":{"prepareProvider":true},
                     "documentFormattingProvider":true,"semanticTokensProvider":{"legend":{"tokenTypes":features::LEGEND,"tokenModifiers":[]},"full":true},
@@ -107,13 +112,35 @@ impl Server {
                 if m.starts_with("dcl/") {
                     doc.extension(m, p)
                 } else {
-                    doc.feature(m, p, uri)
+                    let mut result = doc.feature(m, p, uri)?;
+                    if m == "textDocument/definition" {
+                        self.workspace.definition(uri, &mut result)
+                    }
+                    Ok(result)
                 }
             }
             _ => Err(error(-32601, "Method not found")),
         }
     }
+    fn relink(&mut self, changed: &str) {
+        let old: HashMap<_, _> = self
+            .docs
+            .iter()
+            .map(|(u, d)| (u.clone(), d.diagnostics()))
+            .collect();
+        self.workspace.link(&mut self.docs);
+        for (u, d) in &self.docs {
+            if u != changed && old[u] != d.diagnostics() {
+                self.pending.push(json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":{"uri":u,"version":d.version,"diagnostics":d.diagnostics()}}));
+            }
+        }
+    }
     fn notify(&mut self, m: &str, p: &V) -> Result<Option<V>> {
+        if self.initialized && !self.shutdown && m == "workspace/didChangeWatchedFiles" {
+            self.workspace.refresh();
+            self.relink("");
+            return Ok(self.pending.pop());
+        }
         if !self.initialized
             || self.shutdown
             || !matches!(
@@ -126,6 +153,8 @@ impl Server {
         let uri = uri(p)?;
         let params = if m == "textDocument/didClose" {
             self.docs.remove(uri);
+            self.workspace.refresh();
+            self.relink(uri);
             json!({"uri":uri,"diagnostics":[]})
         } else {
             let version = version(p)?;
@@ -160,9 +189,9 @@ impl Server {
                 text
             };
             let doc = Document::new(text, version);
-            let result = json!({"uri":uri,"version":version,"diagnostics":doc.diagnostics()});
             self.docs.insert(uri.into(), doc);
-            result
+            self.relink(uri);
+            json!({"uri":uri,"version":version,"diagnostics":self.docs[uri].diagnostics()})
         };
         Ok(Some(
             json!({"jsonrpc":"2.0","method":"textDocument/publishDiagnostics","params":params}),
@@ -233,8 +262,10 @@ fn main() -> io::Result<ExitCode> {
                 }
             }
         };
-        let body = response.to_string();
-        write!(output, "Content-Length: {}\r\n\r\n{}", body.len(), body)?;
+        for response in std::iter::once(response).chain(server.pending.drain(..)) {
+            let body = response.to_string();
+            write!(output, "Content-Length: {}\r\n\r\n{}", body.len(), body)?;
+        }
         output.flush()?;
     }
     Ok(ExitCode::FAILURE)

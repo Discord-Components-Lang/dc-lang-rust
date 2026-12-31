@@ -15,7 +15,9 @@ mod diagnostic;
 pub use diagnostic::{Diagnostic, Position};
 
 mod lexer;
+mod modules;
 mod parser;
+pub use modules::*;
 mod runtime;
 mod token;
 

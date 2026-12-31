@@ -30,6 +30,8 @@ pub struct Token<'a> {
     pub binding: Option<usize>,
 }
 pub struct Index<'a> {
+    pub targets: Vec<(Range<usize>, String, serde_json::Value)>,
+    pub members: Vec<(&'a str, &'a str, String)>,
     pub tokens: Vec<Token<'a>>,
     pub symbols: Vec<Symbol<'a>>,
     pub strings: Vec<Range<usize>>,
@@ -145,6 +147,8 @@ impl<'a> Index<'a> {
             }
         }
         let mut index = Self {
+            targets: vec![],
+            members: vec![],
             tokens,
             symbols: vec![],
             strings,
@@ -152,6 +156,66 @@ impl<'a> Index<'a> {
         };
         index.declarations(program);
         index
+    }
+    pub fn exports(&self) -> impl Iterator<Item = (&'a str, u8, &Symbol<'a>)> {
+        self.symbols.iter().filter_map(|d| {
+            let kind = match d.kind {
+                Const => 21,
+                Struct => 22,
+                Template if d.ty == "component" => 3,
+                _ => return None,
+            };
+            Some((self.s(d.id), kind, d))
+        })
+    }
+
+    pub fn link(&mut self, doc: &'a super::Document) {
+        let Ok(header) = dc_lang_core::imports(&doc.text) else {
+            return;
+        };
+        for import in header {
+            let Ok(path) = dc_lang_core::resolve_module(&doc.entry, &import.path) else {
+                continue;
+            };
+            let Some(text) = doc.files.get(&path) else {
+                continue;
+            };
+            let target = super::Document::new(text.clone(), 0);
+            let idx = Index::new(text, None);
+            self.targets
+                .push((import.span, path.clone(), target.range(0..0)));
+            for (name, span) in import.names {
+                let Some((_, _, d)) = idx.exports().find(|(s, _, _)| *s == name) else {
+                    continue;
+                };
+                let Some(id) = self.at(span.start) else {
+                    continue;
+                };
+                let range = target.range(idx.tokens[d.id].span.clone());
+                self.targets.push((span, path.clone(), range));
+                self.add(
+                    id,
+                    d.kind,
+                    d.ty.clone(),
+                    "",
+                    if d.kind == Const {
+                        0..self.tokens.len()
+                    } else {
+                        0..0
+                    },
+                );
+                for m in &idx.symbols {
+                    if m.owner == name && matches!(m.kind, Field | Param) {
+                        self.members.push((m.owner, idx.s(m.id), m.ty.clone()));
+                    }
+                }
+            }
+        }
+        for i in 0..self.tokens.len() {
+            if self.tokens[i].binding.is_none() && !self.tokens[i].literal && word(self.s(i)) {
+                self.tokens[i].binding = self.resolve(i);
+            }
+        }
     }
     pub fn s(&self, i: usize) -> &'a str {
         self.tokens.get(i).map_or("", |t| t.s)

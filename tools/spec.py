@@ -56,6 +56,8 @@ def shared():
         stems = names
         for path in paths:
             files[cases / folder / path.name] = path.read_bytes()
+    for path in sorted((EXAMPLES / "templates/lib").glob("*.dc")):
+        files[cases / "templates/lib" / path.name] = path.read_bytes()
     files[cases / "compare.rs"] = (EXAMPLES / "rust/src/compare.rs").read_bytes()
     return files
 

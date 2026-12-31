@@ -9,23 +9,26 @@ use token::Token;
 pub struct Program {
     pub(crate) types: HashMap<String, Vec<(String, String)>>,
     pub(crate) constants: Obj,
+    pub(crate) globals: HashMap<String, String>,
+    pub(crate) dependencies: HashSet<String>,
+    pub(crate) origins: HashMap<String, String>,
     pub(crate) fragments: HashMap<String, Template>,
     pub(crate) templates: HashMap<String, Template>,
 }
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Template {
     pub modal: bool,
     pub params: Vec<Param>,
     pub body: Vec<Node>,
 }
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Param {
     pub name: String,
     pub ty: String,
     pub default: Option<Expr>,
     pub header: bool,
 }
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) enum Expr {
     Lit(Value),
     Path(String),
@@ -33,12 +36,12 @@ pub(crate) enum Expr {
     List(Vec<Expr>),
     Call(String, Vec<Expr>),
 }
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) enum Part {
     Text(String),
     Var(String),
 }
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) enum Node {
     If(bool, Expr, Option<(String, Expr)>, Vec<Node>, Vec<Node>),
     For(Option<String>, String, Expr, Vec<Node>, Vec<Node>),
@@ -62,8 +65,18 @@ pub fn compile(source: &str) -> Result<Program> {
 
 /// Compile in memory, retaining the original error range for editor integrations.
 pub fn compile_detailed(source: &str) -> std::result::Result<Program, Diagnostic> {
+    compile_seed(source, 0, Program::default())
+}
+pub(crate) fn compile_seed(
+    source: &str,
+    start: usize,
+    seed: Program,
+) -> std::result::Result<Program, Diagnostic> {
     let mut tokens = Vec::new();
     for (t, r) in Token::lexer(source).spanned() {
+        if r.start < start {
+            continue;
+        }
         let tok = t.map_err(|e| {
             let span = if e == token::LexerError::InvalidEscape {
                 invalid_escape(source, r.clone())
@@ -82,9 +95,9 @@ pub fn compile_detailed(source: &str) -> std::result::Result<Program, Diagnostic
         code: "DC003",
         scope: HashMap::new(),
         modal: false,
-        types: HashMap::new(),
+        types: seed.types.clone(),
     };
-    p.program()
+    p.program(seed)
         .map_err(|e| Diagnostic::new(source, p.focus, p.code, e.0))
 }
 fn invalid_escape(source: &str, literal: std::ops::Range<usize>) -> std::ops::Range<usize> {
@@ -197,9 +210,8 @@ impl<'s> Parser<'s> {
         }
         Ok(t)
     }
-    fn program(&mut self) -> Result<Program> {
-        let mut out = Program::default();
-        let mut globals = HashMap::new();
+    fn program(&mut self, mut out: Program) -> Result<Program> {
+        let mut globals = std::mem::take(&mut out.globals);
         // Register all fields first so declarations may refer to later structs.
         let mut structures = HashMap::new();
         let mut field_types = vec![];
@@ -401,7 +413,11 @@ impl<'s> Parser<'s> {
             }
         }
         self.mark(self.at);
-        require(!bodies.is_empty(), "no templates")?;
+        require(
+            !self.tokens.is_empty() || !out.origins.is_empty(),
+            "no templates",
+        )?;
+        out.globals = globals;
         for (decl, kind, name, start, scope) in bodies {
             self.scope = scope;
             self.at = start;
@@ -557,6 +573,7 @@ impl<'s> Parser<'s> {
         (runtime::builtin(t) && t != "Color" && t != "List") || self.types.contains_key(t)
     }
     fn path_type(&self, path: &str) -> Result<String> {
+        require(!path.starts_with('#'), "invalid name")?;
         let mut parts = path.split('.');
         let root = parts.next().unwrap();
         let mut ty = self

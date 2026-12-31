@@ -1,0 +1,5 @@
+import { BRAND, Player, Greeting } from "./lib/shared.dc"
+message Modules(player: Player) {
+    text(BRAND)
+    Greeting(player)
+}

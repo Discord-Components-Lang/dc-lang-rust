@@ -13,7 +13,8 @@
     STRING='regexp:(?s:""".*?"""|"[^"\r\n]*")' COMMENT='regexp://.*'
   ]
 }
-file ::= (declaration | constant_decl | structure)*
+file ::= import_decl* (declaration | constant_decl | structure)*
+import_decl ::= 'import' LB IDENT (COMMA IDENT)* RB 'from' STRING {pin=1}
 constant_decl ::= CONST IDENT (COLON type_name)? EQ value {pin=1}
 structure ::= STRUCT IDENT LB member* RB {pin=1}
 member ::= IDENT COLON type_name COMMA? {pin=1}

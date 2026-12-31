@@ -1,7 +1,7 @@
 #![doc = include_str!("../README.md")]
 #![warn(missing_docs)]
 pub use dc_lang_core::{Error, Result, Value};
-use dc_lang_core::{Kind, Program, compile};
+use dc_lang_core::{Kind, Program, Sources};
 use serde::Serialize;
 use serde_json::json;
 use std::collections::HashMap;

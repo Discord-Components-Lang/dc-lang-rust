@@ -414,3 +414,83 @@ fn reusable_component() {
     assert_eq!(sig["signatures"][0]["label"], "Greeting(who)");
     c.finish();
 }
+
+#[test]
+fn modules_and_unsaved_dependencies() {
+    let root = std::env::temp_dir().join(format!("dc-lsp-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let uri = |s: &str| url::Url::from_file_path(root.join(s)).unwrap().to_string();
+    let main = uri("main.dc");
+    let lib = uri("lib.dc");
+    let source = r#"const BRAND = "one" struct Player { name: String } component Greeting(who: String) { text(who) } message Hidden { text("private") }"#;
+    std::fs::write(root.join("lib.dc"), source).unwrap();
+    let mut c = Client::spawn();
+    c.call("initialize", json!({"rootUri":uri("")}));
+    let doc = json!({"uri":main});
+    let text = r#"import { BRAND, Player, Greeting } from "./lib.dc"
+message Main(p: Player) { Greeting(BRAND) }"#;
+    c.notify(
+        "textDocument/didOpen",
+        json!({"textDocument":{"uri":main,"text":text,"version":1}}),
+    );
+    assert_eq!(c.read()["params"]["diagnostics"], json!([]));
+    let pos = |line: usize, character: usize| json!({"textDocument":doc,"position":{"line":line,"character":character}});
+    for col in [17, 28, 37] {
+        assert_eq!(c.call("textDocument/definition", pos(1, col))["uri"], lib);
+    }
+    let preview = json!({"textDocument":doc,"template":"Main","args":{"p":{"name":"Lin"}}});
+    assert_eq!(
+        c.call("dcl/preview", preview.clone())["payload"]["components"][0]["content"],
+        "one"
+    );
+    c.notify(
+        "textDocument/didOpen",
+        json!({"textDocument":{"uri":lib,"text":source.replacen("one","two",1),"version":1}}),
+    );
+    assert_eq!(c.read()["params"]["diagnostics"], json!([]));
+    assert_eq!(
+        c.call("dcl/preview", preview)["payload"]["components"][0]["content"],
+        "two"
+    );
+    let mut version = 1;
+    for (prefix, suffix, labels) in [
+        ("import { X } from \"./l", "", vec!["./lib.dc"]),
+        (
+            "import { ",
+            " } from \"lib.dc\"",
+            vec!["BRAND", "Player", "Greeting"],
+        ),
+        ("message Main(p: Pl", "", vec!["Player"]),
+        ("message Main { Gre", "", vec!["Greeting"]),
+        ("message Main { Greeting(", "", vec!["BRAND", "who"]),
+    ] {
+        let prefix = if prefix.starts_with("import") {
+            prefix.to_string()
+        } else {
+            format!("{}\n{prefix}", text.lines().next().unwrap())
+        };
+        version += 1;
+        c.notify("textDocument/didChange",json!({"textDocument":{"uri":main,"version":version},"contentChanges":[{"text":format!("{prefix}{suffix}")}]}));
+        c.read();
+        let items = c.call(
+            "textDocument/completion",
+            pos(
+                prefix.lines().count() - 1,
+                prefix.lines().last().unwrap().len(),
+            ),
+        );
+        for label in labels {
+            assert!(
+                items
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|i| i["label"] == label),
+                "{label}: {items}"
+            )
+        }
+        assert!(!items.to_string().contains("Hidden"));
+    }
+    c.finish();
+    std::fs::remove_dir_all(root).unwrap();
+}

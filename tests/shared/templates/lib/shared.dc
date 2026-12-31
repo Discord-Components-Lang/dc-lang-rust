@@ -1,0 +1,5 @@
+const BRAND = "DC Lang"
+struct Player { name: String }
+component Greeting(player: Player) {
+    text("Привет, ${player.name}!")
+}

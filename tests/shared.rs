@@ -27,7 +27,8 @@ async fn compatibility() -> dcl::Result<()> {
         };
         let input = load("input")?;
         let expected = normalized(load("expected")?);
-        let program = dc_lang_core::compile(&fs::read_to_string(&path)?)?;
+        let program = dc_lang_core::compile_file(&root.join("templates"), &format!("{name}.dc"))
+            .map_err(|d| dcl::Error(d.to_string()))?;
         let value = program.render(name, &input)?;
         assert_eq!(normalized(value.clone()), expected, "{name}");
         assert_eq!(

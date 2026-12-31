@@ -30,10 +30,16 @@ impl Position {
 /// First compilation error, with a half-open source range.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Diagnostic {
-    /// DC001 for lexical errors, DC002 for syntax, DC003 for validation.
+    /// DC001 for lexical errors, DC002 for syntax, DC003 for validation, DC004 for imports.
     pub code: &'static str,
     /// Human-readable description without a location prefix.
     pub message: String,
+    /// Project-relative filename for module compilation.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file: Option<String>,
+    /// Original diagnostic at the next import hop, retaining its exact range.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cause: Option<Box<Diagnostic>>,
     /// Inclusive start.
     pub start: Position,
     /// Exclusive end. Both positions coincide at EOF.
@@ -47,6 +53,8 @@ impl Diagnostic {
         message: String,
     ) -> Self {
         Self {
+            file: None,
+            cause: None,
             code,
             message,
             start: Position::new(source, span.start),

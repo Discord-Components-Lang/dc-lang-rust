@@ -31,7 +31,7 @@ const TYPES: [&str; 12] = [
     "Channel",
     "ChannelType",
 ];
-const TOP: [&str; 5] = ["component", "const", "struct", "message", "modal"];
+const TOP: [&str; 6] = ["import", "component", "const", "struct", "message", "modal"];
 static SCHEMA: LazyLock<V> =
     LazyLock::new(|| serde_json::from_str(dc_lang_core::SCHEMA_JSON).unwrap());
 fn strings(key: &str) -> impl Iterator<Item = &'static str> {
@@ -74,6 +74,7 @@ impl<'a> Index<'a> {
                 .iter()
                 .filter(|d| d.kind == Kind::Param && d.owner == name)
                 .map(|d| self.s(d.id))
+                .chain(self.members.iter().filter(|m| m.0 == name).map(|m| m.1))
                 .collect(),
             name => component_fields(parent, name, modal).unwrap_or_default(),
         }
@@ -148,6 +149,11 @@ impl<'a> Index<'a> {
             for d in &self.symbols {
                 if d.kind == Kind::Field && d.owner == ty {
                     add(self.s(d.id), 5, &d.ty)
+                }
+            }
+            for &(owner, field, ref detail) in &self.members {
+                if owner == ty {
+                    add(field, 5, detail)
                 }
             }
             if matches!(ty, "User" | "Role" | "Mentionable" | "Category" | "Channel") {
@@ -267,6 +273,7 @@ impl<'a> Index<'a> {
                     _ => 5,
                 }
             } else if TOP.contains(&t.s)
+                || t.s == "from"
                 || matches!(t.s, "if" | "else" | "for" | "in" | "true" | "false")
             {
                 0
@@ -463,7 +470,17 @@ impl Document {
         Ok(V::Array(actions))
     }
     pub fn feature(&self, m: &str, p: &V, uri: &str) -> Result<V> {
-        let idx = Index::new(&self.text, self.program.as_ref().ok());
+        let mut idx = Index::new(&self.text, self.program.as_ref().ok());
+        if !self.entry.is_empty()
+            && !matches!(
+                m,
+                "textDocument/documentSymbol"
+                    | "textDocument/rename"
+                    | "textDocument/prepareRename"
+            )
+        {
+            idx.link(self);
+        }
         let range = |i: usize| self.range(idx.tokens[i].span.clone());
         let location = |i| json!({"uri":uri,"range":range(i)});
         match m {
@@ -518,6 +535,9 @@ impl Document {
         let pos = offset(&self.text, &p["position"])?;
         let cursor = idx.tokens.partition_point(|t| t.span.end <= pos);
         if m == "textDocument/completion" {
+            if let Some(items) = self.import_completion(pos) {
+                return Ok(items);
+            }
             return Ok(idx.completion(&self.text, pos, cursor));
         }
         if m == "textDocument/signatureHelp" {
@@ -525,6 +545,16 @@ impl Document {
         }
         let hit = idx.at(pos);
         let binding = hit.and_then(|i| idx.tokens[i].binding);
+        if m == "textDocument/definition" {
+            let at = binding.map_or(pos, |k| idx.tokens[idx.symbols[k].id].span.start);
+            if let Some((_, path, range)) = idx
+                .targets
+                .iter()
+                .find(|(r, _, _)| r.start <= at && at <= r.end)
+            {
+                return Ok(json!({"uri":path,"range":range}));
+            }
+        }
         if m == "textDocument/hover"
             && let Some(i) = hit
         {

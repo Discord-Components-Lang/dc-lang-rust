@@ -54,7 +54,7 @@ let data = dcl::render!("profile/PlayerProfile", {
 <a id="install"></a>
 ## Подключение
 
-После публикации на crates.io выполните `cargo add dc-lang@0.2.0 --rename dcl`. [Библиотека Python](https://github.com/Discord-Components-Lang/dc-lang-python) использует тот же пакет dc-lang-core.
+После публикации на crates.io выполните `cargo add dc-lang@0.3.0 --rename dcl`. [Библиотека Python](https://github.com/Discord-Components-Lang/dc-lang-python) использует тот же пакет dc-lang-core.
 
 Если каталог библиотеки находится рядом с проектом бота, добавьте в его `Cargo.toml` следующие зависимости. Для сборки нужен Rust с поддержкой edition 2024 и let chains. Проверено на Rust 1.100.1.
 
@@ -140,7 +140,7 @@ cargo doc --workspace --all-features --no-deps
 
 [Apache License 2.0](LICENSE)
 
-[version]: https://img.shields.io/badge/dc--lang-0.2.0-5865f2
+[version]: https://img.shields.io/badge/dc--lang-0.3.0-5865f2
 [rust]: https://img.shields.io/badge/Rust-2024-374151
 [manifest]: Cargo.toml
 [license]: https://img.shields.io/badge/license-Apache--2.0-286a92
@@ -180,3 +180,14 @@ message Welcome(first: String, second: String) {
 ```
 
 Передайте `{"first":"Ada","second":"Lin"}` в `Welcome`. Два вызова создают два текста. Компоненты могут вызывать друг друга в пределах файла без рекурсии. Передавайте данные через параметры. В превью и при отправке выбирайте сообщение или форму. Внутри формы вызовы запрещены.
+
+## Модули
+
+```dc
+import { BRAND, Player, Greeting } from "./lib/shared.dc"
+message Modules(player: Player) { text(BRAND) Greeting(player) }
+```
+
+См. [shared.dc](tests/shared/templates/lib/shared.dc). Для каталога используйте `dcl::compile_file(root, "Modules.dc")`, для карты исходников UTF-8 — `compile_project(entry, &files)`, для своего загрузчика — `compile_with`. Пути относительны к текущему файлу. Доступны только собственные константы, структуры и компоненты модуля. Циклы, коллизии, абсолютные пути и выход из корня запрещены. Поле `Diagnostic::cause` сохраняет диапазоны по всей цепочке.
+
+Движок отслеживает весь граф. При отключённом наблюдении `reload("lib/shared")` обновит зависимые программы, а `invalidate` удалит их из кэша. При ошибке перезагрузки сохраняется последняя рабочая версия. Ранее полученный CompiledTemplate сохраняет свой снимок.

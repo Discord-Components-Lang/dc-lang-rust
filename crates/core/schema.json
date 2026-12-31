@@ -1,5 +1,6 @@
 {
-  "version": "0.5.0",
+  "version": "0.6.0",
+  "imports": {"kinds": ["const", "struct", "component"], "extension": ".dc", "reexport": false, "maxDepth": 32, "maxModules": 256},
   "declarations": ["const", "struct", "component", "message", "modal"],
   "componentParents": ["message", "container", "section", "action_row", "media_gallery", "string_select", "collapsible", "item", "overflow_menu", "group"],
   "components": {

@@ -385,3 +385,32 @@ fn fixes_and_document_isolation() {
     assert_eq!(c.request("dcl/templates", doc())["error"]["code"], -32010);
     c.finish()
 }
+
+#[test]
+fn reusable_component() {
+    let src =
+        "message Welcome { Greeting(who=\"Ada\") }\ncomponent Greeting(who:String) { text(who) }";
+    let mut c = Client::new();
+    assert_eq!(c.open(src), json!([]));
+    assert_eq!(
+        c.call("dcl/templates", doc())["templates"],
+        json!([{"name":"Welcome","kind":"message"}])
+    );
+    for (needle, label) in [("Greeting(who=", "Greeting"), ("who=", "who")] {
+        let p = at(src, needle);
+        let items = c.call("textDocument/completion", p.clone());
+        assert!(
+            items
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|v| v["label"] == label),
+            "{items}"
+        );
+        let d = c.call("textDocument/definition", p);
+        assert_eq!(d["range"]["start"]["line"], 1, "{d}");
+    }
+    let sig = c.call("textDocument/signatureHelp", at(src, "who="));
+    assert_eq!(sig["signatures"][0]["label"], "Greeting(who)");
+    c.finish();
+}

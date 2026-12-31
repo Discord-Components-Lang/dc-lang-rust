@@ -218,12 +218,35 @@ impl Program {
             .templates
             .get(name)
             .ok_or_else(|| Error(format!("unknown template {name}")))?;
-        let mut env = self.constants.clone();
         let mut root = if template.modal {
             json!({"title":name,"custom_id":name})
         } else {
             json!({"flags":32768})
         };
+        let mut env = self.bind(template, args, &mut root)?;
+        let mut state = State {
+            program: self,
+            modal: template.modal,
+            count: 0,
+            steps: 0,
+            length: 0,
+            custom: HashSet::new(),
+        };
+        let mut children = Vec::new();
+        state.body(&template.body, &mut env, &mut children)?;
+        require(
+            !children.is_empty() && (!template.modal || children.len() <= 5),
+            "invalid root component count",
+        )?;
+        if template.modal {
+            components::length(&root, "title", 45)?;
+            components::length(&root, "custom_id", 100)?;
+        }
+        root["components"] = Value::Array(children);
+        Ok(root)
+    }
+    fn bind(&self, template: &Template, args: Value, root: &mut Value) -> Result<Obj> {
+        let mut env = self.constants.clone();
         let (mut named, mut pos) = match args {
             Value::Object(o) => (o, vec![]),
             Value::Array(a) => (Obj::new(), a),
@@ -264,33 +287,18 @@ impl Program {
             pos.is_empty() && named.is_empty(),
             "unknown or excess arguments",
         )?;
-        let mut state = State {
-            modal: template.modal,
-            ..State::default()
-        };
-        let mut children = Vec::new();
-        state.body(&template.body, &mut env, &mut children)?;
-        require(
-            !children.is_empty() && (!template.modal || children.len() <= 5),
-            "invalid root component count",
-        )?;
-        if template.modal {
-            components::length(&root, "title", 45)?;
-            components::length(&root, "custom_id", 100)?;
-        }
-        root["components"] = Value::Array(children);
-        Ok(root)
+        Ok(env)
     }
 }
-#[derive(Default)]
-struct State {
+struct State<'a> {
+    program: &'a Program,
     modal: bool,
     count: u32,
     steps: usize,
     length: usize,
     custom: HashSet<String>,
 }
-impl State {
+impl State<'_> {
     fn body(&mut self, nodes: &[Node], env: &mut Obj, out: &mut Vec<Value>) -> Result<()> {
         for n in nodes {
             match n {
@@ -332,6 +340,19 @@ impl State {
                             env.insert(k.clone(), v);
                         }
                     }
+                }
+                Node::Invoke(_, name, args) => {
+                    self.steps += 1;
+                    require(self.steps <= 512, "component expansion limit exceeded")?;
+                    let t = &self.program.fragments[name];
+                    let mut values = Obj::new();
+                    for (k, x) in args {
+                        values.insert(k.clone(), x.eval(env)?);
+                    }
+                    let mut local =
+                        self.program
+                            .bind(t, Value::Object(values), &mut Value::Null)?;
+                    self.body(&t.body, &mut local, out)?;
                 }
                 Node::Component(kind, args, body) => {
                     let mut obj = json!({});

@@ -9,6 +9,8 @@ pub enum Token {
     // Keywords
     #[token("const")]
     Const,
+    #[token("component")]
+    Component,
     #[token("message")]
     Message,
     #[token("modal")]

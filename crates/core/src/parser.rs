@@ -9,6 +9,7 @@ use token::Token;
 pub struct Program {
     pub(crate) types: HashMap<String, Vec<(String, String)>>,
     pub(crate) constants: Obj,
+    pub(crate) fragments: HashMap<String, Template>,
     pub(crate) templates: HashMap<String, Template>,
 }
 #[derive(Debug)]
@@ -41,6 +42,7 @@ pub(crate) enum Part {
 pub(crate) enum Node {
     If(bool, Expr, Option<(String, Expr)>, Vec<Node>, Vec<Node>),
     For(Option<String>, String, Expr, Vec<Node>, Vec<Node>),
+    Invoke(usize, String, Vec<(String, Expr)>),
     Component(String, Vec<(String, Expr)>, Vec<Node>),
 }
 struct Parser<'s> {
@@ -164,7 +166,10 @@ impl<'s> Parser<'s> {
     fn variable(&mut self) -> Result<String> {
         self.mark(self.at);
         require(
-            matches!(self.tokens.get(self.at).map(|x| &x.2), Some(Token::Ident)),
+            matches!(
+                self.tokens.get(self.at).map(|x| &x.2),
+                Some(Token::Ident | Token::Component)
+            ),
             format!("reserved name {}", self.peek()),
         )?;
         let s = self.word()?;
@@ -237,12 +242,16 @@ impl<'s> Parser<'s> {
             self.focus = span;
             out.check_type(&ty, &mut Vec::new(), &mut done)?;
         }
+        let mut bodies = Vec::new();
         self.at = 0;
         while self.peek() != "" {
             self.scope = globals.clone();
             let kind = self.word()?;
             require(
-                matches!(kind.as_str(), "message" | "modal" | "const" | "struct"),
+                matches!(
+                    kind.as_str(),
+                    "component" | "message" | "modal" | "const" | "struct"
+                ),
                 format!("unknown declaration {kind}"),
             )?;
             let declaration = self.at;
@@ -326,6 +335,11 @@ impl<'s> Parser<'s> {
                     {
                         out.convert(&ty, value.eval(&out.constants)?)?;
                     }
+                    if kind == "component"
+                        && let Some(x) = &default
+                    {
+                        require(self.accepts(&ty, x), format!("expected {ty} for {key}"))?;
+                    }
                     if !header {
                         self.scope.insert(key.clone(), ty.clone());
                     }
@@ -341,26 +355,202 @@ impl<'s> Parser<'s> {
                     }
                 }
             }
-            let body = self.block(&kind, 0)?;
             self.mark(declaration);
-            require(!body.is_empty(), "empty template")?;
-            require(
-                out.templates
-                    .insert(
-                        name,
-                        Template {
-                            modal: self.modal,
-                            params,
-                            body,
-                        },
-                    )
-                    .is_none(),
-                "duplicate template",
-            )?;
+            require(!out.fragments.contains_key(&name), "duplicate component")?;
+            let table = if kind == "component" {
+                require(
+                    !out.templates.contains_key(&name)
+                        && !out.types.contains_key(&name)
+                        && !runtime::builtin(&name),
+                    "invalid or duplicate component",
+                )?;
+                &mut out.fragments
+            } else {
+                &mut out.templates
+            };
+            require(!table.contains_key(&name), "duplicate template")?;
+            table.insert(
+                name.clone(),
+                Template {
+                    modal: self.modal,
+                    params,
+                    body: vec![],
+                },
+            );
+            // Save lexical scope and parse bodies once all signatures are known.
+            bodies.push((
+                declaration,
+                kind,
+                name,
+                self.at,
+                std::mem::take(&mut self.scope),
+            ));
+            self.need("{")?;
+            let mut depth = 1;
+            while depth > 0 {
+                match self.peek() {
+                    "{" => depth += 1,
+                    "}" => depth -= 1,
+                    "" => {
+                        self.need("}")?;
+                        unreachable!()
+                    }
+                    _ => {}
+                }
+                self.at += 1;
+            }
         }
         self.mark(self.at);
-        require(!out.templates.is_empty(), "no templates")?;
+        require(!bodies.is_empty(), "no templates")?;
+        for (decl, kind, name, start, scope) in bodies {
+            self.scope = scope;
+            self.at = start;
+            self.modal = kind == "modal";
+            if kind == "component" {
+                self.mark(decl);
+                require(
+                    !out.constants.contains_key(&name),
+                    "component conflicts with constant",
+                )?;
+            }
+            let body = self.block(&kind, 0, &out.fragments)?;
+            self.mark(decl);
+            require(!body.is_empty(), "empty template")?;
+            let table = if kind == "component" {
+                &mut out.fragments
+            } else {
+                &mut out.templates
+            };
+            table.get_mut(&name).unwrap().body = body;
+        }
+        if out.fragments.is_empty() {
+            return Ok(out);
+        }
+        let mut cache = HashMap::new();
+        for t in out.fragments.values() {
+            self.validate(&out, &t.body, "component", 0, &mut cache)?;
+        }
+        for t in out.templates.values().filter(|t| !t.modal) {
+            self.validate(&out, &t.body, "message", 0, &mut cache)?;
+        }
         Ok(out)
+    }
+    // Cache expanded height per parent. None marks a call on the current DFS path.
+    fn validate(
+        &mut self,
+        program: &Program,
+        nodes: &[Node],
+        parent: &str,
+        depth: usize,
+        cache: &mut HashMap<(String, String), Option<usize>>,
+    ) -> Result<usize> {
+        let mut height = 0;
+        for node in nodes {
+            require(depth < 48, "component expansion depth exceeded")?;
+            let below = match node {
+                Node::Invoke(at, name, _) => {
+                    self.mark(*at);
+                    let key = (name.clone(), parent.to_owned());
+                    match cache.get(&key) {
+                        Some(None) => return fail(format!("recursive component {name}")),
+                        Some(Some(h)) => *h,
+                        None => {
+                            cache.insert(key.clone(), None);
+                            let h = self.validate(
+                                program,
+                                &program.fragments[name].body,
+                                parent,
+                                depth + 1,
+                                cache,
+                            )?;
+                            cache.insert(key, Some(h));
+                            h
+                        }
+                    }
+                }
+                Node::Component(name, _, body) => {
+                    components::fields(parent, name, false)?;
+                    self.validate(program, body, name, depth + 1, cache)?
+                }
+                Node::If(_, _, _, a, b) | Node::For(_, _, _, a, b) => self
+                    .validate(program, a, parent, depth + 1, cache)?
+                    .max(self.validate(program, b, parent, depth + 1, cache)?),
+            };
+            height = height.max(1 + below);
+            require(depth + height <= 48, "component expansion depth exceeded")?;
+        }
+        Ok(height)
+    }
+    fn accepts(&self, ty: &str, x: &Expr) -> bool {
+        if let Expr::List(xs) = x {
+            return ty
+                .strip_prefix("List<")
+                .and_then(|s| s.strip_suffix('>'))
+                .is_some_and(|item| xs.iter().all(|v| self.accepts(item, v)));
+        }
+        let actual = self.expr_type(x);
+        ty == actual
+            || matches!(
+                (ty, actual.as_str()),
+                ("Float" | "Timestamp", "Int") | ("ChannelType", "String")
+            )
+            || runtime::entity(ty) && matches!(actual.as_str(), "String" | "Int")
+    }
+    fn invoke(
+        &mut self,
+        at: usize,
+        name: String,
+        fragments: &HashMap<String, Template>,
+    ) -> Result<Node> {
+        require(!self.modal, "component calls forbidden in modal")?;
+        let t = fragments
+            .get(&name)
+            .ok_or_else(|| Error(format!("unknown component {name}")))?;
+        self.need("(")?;
+        let mut named = false;
+        let mut args = vec![];
+        let mut used = HashSet::new();
+        while !self.take(")") {
+            self.mark(self.at);
+            let param = if self.tokens.get(self.at + 1).is_some_and(|t| t.0 == "=") {
+                named = true;
+                let key = self.word()?;
+                self.need("=")?;
+                t.params
+                    .iter()
+                    .find(|p| p.name == key)
+                    .ok_or_else(|| Error(format!("unknown argument {name}.{key}")))?
+            } else {
+                require(!named, "unexpected positional argument")?;
+                t.params
+                    .get(args.len())
+                    .ok_or_else(|| Error(format!("too many arguments for {name}")))?
+            };
+            require(
+                used.insert(&param.name),
+                format!("duplicate argument {name}.{}", param.name),
+            )?;
+            let start = self.at;
+            let x = self.expr(0)?;
+            self.mark(start);
+            require(
+                self.accepts(&param.ty, &x),
+                format!("{name}.{} expects {}", param.name, param.ty),
+            )?;
+            args.push((param.name.clone(), x));
+            if !self.take(",") {
+                self.need(")")?;
+                break;
+            }
+        }
+        self.mark(at);
+        for p in &t.params {
+            require(
+                p.default.is_some() || used.contains(&p.name),
+                format!("missing argument {name}.{}", p.name),
+            )?;
+        }
+        Ok(Node::Invoke(at, name, args))
     }
     fn known(&self, t: &str) -> bool {
         let t = runtime::inner(t);
@@ -536,7 +726,12 @@ impl<'s> Parser<'s> {
         self.at += 1;
         Ok(val)
     }
-    fn block(&mut self, parent: &str, d: usize) -> Result<Vec<Node>> {
+    fn block(
+        &mut self,
+        parent: &str,
+        d: usize,
+        fragments: &HashMap<String, Template>,
+    ) -> Result<Vec<Node>> {
         require(d < 48, "block nesting limit")?;
         self.need("{")?;
         let mut nodes = vec![];
@@ -563,9 +758,9 @@ impl<'s> Parser<'s> {
                     require(self.expr_type(&x) == "Bool", "if requires Bool")?;
                     None
                 };
-                let yes = self.block(parent, d + 1)?;
+                let yes = self.block(parent, d + 1, fragments)?;
                 let no = if self.take("else") {
-                    self.block(parent, d + 1)?
+                    self.block(parent, d + 1, fragments)?
                 } else {
                     vec![]
                 };
@@ -592,10 +787,10 @@ impl<'s> Parser<'s> {
                     self.scope.insert(i.clone(), "Int".into());
                 }
                 self.scope.insert(key.clone(), elem.into());
-                let yes = self.block(parent, d + 1)?;
+                let yes = self.block(parent, d + 1, fragments)?;
                 self.scope = saved;
                 let no = if self.take("else") {
-                    self.block(parent, d + 1)?
+                    self.block(parent, d + 1, fragments)?
                 } else {
                     vec![]
                 };
@@ -604,6 +799,10 @@ impl<'s> Parser<'s> {
             }
             let component = self.at;
             let kind = self.word()?;
+            if pascal(&kind) {
+                nodes.push(self.invoke(component, kind, fragments)?);
+                continue;
+            }
             let fields = components::fields(parent, &kind, self.modal)?;
             let mut args = vec![];
             let mut named = false;
@@ -643,7 +842,7 @@ impl<'s> Parser<'s> {
                     !components::schema(&kind).unwrap().2.is_empty(),
                     format!("{kind} cannot contain a block"),
                 )?;
-                self.block(&kind, d + 1)?
+                self.block(&kind, d + 1, fragments)?
             } else {
                 require(parens, "expected block or arguments")?;
                 vec![]

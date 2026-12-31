@@ -126,15 +126,24 @@ impl Program {
         let t = self.templates.get(name)?;
         Some((
             if t.modal { "modal" } else { "message" },
-            t.params
-                .iter()
-                .filter(|p| !p.header)
-                .map(|p| Parameter {
-                    name: &p.name,
-                    ty: &p.ty,
-                    required: p.default.is_none(),
-                })
-                .collect(),
+            Self::parameters(t),
         ))
+    }
+
+    /// Inputs of a file-local component, for editor tooling only.
+    pub fn component_parameters(&self, name: &str) -> Option<Vec<Parameter<'_>>> {
+        self.fragments.get(name).map(Self::parameters)
+    }
+
+    fn parameters(t: &Template) -> Vec<Parameter<'_>> {
+        t.params
+            .iter()
+            .filter(|p| !p.header)
+            .map(|p| Parameter {
+                name: &p.name,
+                ty: &p.ty,
+                required: p.default.is_none(),
+            })
+            .collect()
     }
 }

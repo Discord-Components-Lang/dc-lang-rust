@@ -1,5 +1,7 @@
 {
-  "version": "0.4.0",
+  "version": "0.5.0",
+  "declarations": ["const", "struct", "component", "message", "modal"],
+  "componentParents": ["message", "container", "section", "action_row", "media_gallery", "string_select", "collapsible", "item", "overflow_menu", "group"],
   "components": {
     "message": {
       "type": 0,

@@ -1,0 +1,16 @@
+component Greeting(user_name: String) {
+    text("Привет, $user_name!")
+}
+
+component Pair(first: String, second: String, show: Bool = true) {
+    if show {
+        for person in [first, second] {
+            Greeting(user_name=person)
+        }
+    }
+}
+
+message Greetings(first: String, second: String) {
+    Pair(first, second)
+    Pair(second, first, show=false)
+}

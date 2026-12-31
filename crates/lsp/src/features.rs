@@ -31,7 +31,7 @@ const TYPES: [&str; 12] = [
     "Channel",
     "ChannelType",
 ];
-const TOP: [&str; 4] = ["const", "struct", "message", "modal"];
+const TOP: [&str; 5] = ["component", "const", "struct", "message", "modal"];
 static SCHEMA: LazyLock<V> =
     LazyLock::new(|| serde_json::from_str(dc_lang_core::SCHEMA_JSON).unwrap());
 fn strings(key: &str) -> impl Iterator<Item = &'static str> {
@@ -44,6 +44,12 @@ pub fn component(name: &str) -> bool {
             .any(|s| s == name)
 }
 fn children(parent: &str) -> Vec<&'static str> {
+    if parent == "component" {
+        let mut all: Vec<_> = strings("componentParents").flat_map(children).collect();
+        all.sort_unstable();
+        all.dedup();
+        return all;
+    }
     let mut result = vec![];
     if let Some(items) = SCHEMA["components"][parent]["children"].as_array() {
         for item in items {
@@ -56,13 +62,19 @@ fn children(parent: &str) -> Vec<&'static str> {
     }
     result
 }
-impl Index<'_> {
-    fn fields(&self, i: usize) -> Vec<&'static str> {
+impl<'a> Index<'a> {
+    fn fields(&self, i: usize) -> Vec<&'a str> {
         let (parent, modal) = self.context(i);
         match self.s(i) {
             "rgb" => vec!["red", "green", "blue"],
             "hex" => vec!["value"],
             _ if self.prev(i) == "modal" => vec!["title", "custom_id"],
+            name if self.type_of(i) == "component" => self
+                .symbols
+                .iter()
+                .filter(|d| d.kind == Kind::Param && d.owner == name)
+                .map(|d| self.s(d.id))
+                .collect(),
             name => component_fields(parent, name, modal).unwrap_or_default(),
         }
     }
@@ -129,7 +141,7 @@ impl Index<'_> {
         if inside && !interpolation {
             return json!([]);
         }
-        let (parent, _) = self.context(i);
+        let (parent, modal) = self.context(i);
         let prev = self.prev(i);
         if prev == "." && i >= 2 {
             let ty = self.type_of(i - 2);
@@ -222,6 +234,13 @@ impl Index<'_> {
                 add(k, 14, "declaration")
             }
         } else if parent != "struct" {
+            if !modal {
+                for d in &self.symbols {
+                    if d.kind == Kind::Template && d.ty == "component" && !d.scope.contains(&i) {
+                        add(self.s(d.id), 3, "component")
+                    }
+                }
+            }
             for k in children(parent) {
                 add(k, 3, "component")
             }
@@ -512,7 +531,11 @@ impl Document {
             let name = idx.s(i);
             let label = if let Some(k) = binding {
                 let d = &idx.symbols[k];
-                format!("{:?} {name}: {}", d.kind, d.ty)
+                if d.kind == Kind::Template && d.ty == "component" {
+                    format!("component {name}({})", idx.fields(i).join(", "))
+                } else {
+                    format!("{:?} {name}: {}", d.kind, d.ty)
+                }
             } else if component(name) || matches!(name, "hex" | "rgb") {
                 format!("{name}({})", idx.fields(i).join(", "))
             } else if TYPES.contains(&name) {

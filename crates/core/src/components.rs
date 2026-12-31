@@ -12,6 +12,12 @@ pub(crate) fn canonical(k: &str) -> &str {
     }
 }
 pub(crate) fn fields(parent: &str, k: &str, modal: bool) -> Result<Vec<&'static str>> {
+    if parent == "component" {
+        return crate::schema::COMPONENT_PARENTS
+            .iter()
+            .find_map(|p| fields(p, k, false).ok())
+            .ok_or_else(|| Error(format!("{k} not allowed in component")));
+    }
     let (_, _, kids) = schema(parent).ok_or_else(|| Error("unknown parent".into()))?;
     require(
         !matches!(k, "button" | "text_input") && kids.split_whitespace().any(|c| c == canonical(k)),

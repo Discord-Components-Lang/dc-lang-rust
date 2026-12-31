@@ -216,7 +216,7 @@ impl<'a> Index<'a> {
                         }
                     }
                 }
-                "message" | "modal" => {
+                "message" | "modal" | "component" => {
                     let parens = self.s(open) == "(";
                     let body = if parens {
                         self.tokens[open].end + 1
@@ -228,7 +228,13 @@ impl<'a> Index<'a> {
                     if !parens {
                         continue;
                     }
-                    let sig = program.and_then(|p| p.signature(name));
+                    let sig = program.and_then(|p| {
+                        if self.s(i) == "component" {
+                            p.component_parameters(name)
+                        } else {
+                            p.signature(name).map(|s| s.1)
+                        }
+                    });
                     for j in open + 1..self.tokens[open].end {
                         if self.tokens[j].parent != open || !matches!(self.prev(j), "(" | ",") {
                             continue;
@@ -242,7 +248,7 @@ impl<'a> Index<'a> {
                         }
                         let ty = sig
                             .as_ref()
-                            .and_then(|(_, ps)| ps.iter().find(|p| p.name == key))
+                            .and_then(|ps| ps.iter().find(|p| p.name == key))
                             .map_or_else(|| self.ty(j), |p| p.ty.into());
                         let start = (j + 1..self.tokens[open].end)
                             .find(|&k| self.s(k) == "," && self.tokens[k].parent == open)
@@ -325,7 +331,19 @@ impl<'a> Index<'a> {
                 .iter()
                 .position(|d| d.kind == Struct && self.s(d.id) == name);
         }
-        if matches!(self.s(i + 1), "=" | "(") {
+        if self.s(i + 1) == "(" {
+            return self
+                .symbols
+                .iter()
+                .position(|d| d.kind == Template && d.ty == "component" && self.s(d.id) == name);
+        }
+        if self.s(i + 1) == "=" {
+            let open = self.tokens.get(i)?.parent;
+            if self.s(open) == "(" && self.type_of(open.wrapping_sub(1)) == "component" {
+                return self.symbols.iter().position(|d| {
+                    d.kind == Param && d.owner == self.prev(open) && self.s(d.id) == name
+                });
+            }
             return None;
         }
         self.visible(i)
@@ -354,7 +372,7 @@ impl<'a> Index<'a> {
             }
             let head = self.prev(k);
             let decl = self.prev(k.wrapping_sub(1));
-            if matches!(decl, "message" | "modal" | "struct") {
+            if matches!(decl, "message" | "modal" | "component" | "struct") {
                 modal = decl == "modal";
                 if parent.is_empty() {
                     parent = decl

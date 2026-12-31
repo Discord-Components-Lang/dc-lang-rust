@@ -1,0 +1,36 @@
+{
+  parserClass="dev.ynovka.dc.DcParser"
+  generatePsi=false
+  elementTypeHolderClass="dev.ynovka.dc.DcTypes"
+  elementTypeClass="dev.ynovka.dc.DcElementType"
+  tokenTypeClass="dev.ynovka.dc.DcElementType"
+  tokens=[
+    COMPONENT='component' MESSAGE='message' MODAL='modal' FOR='for' IN='in' IF='if' ELSE='else' BANG='!' CONST='const' STRUCT='struct'
+    DOT='.' EQ='=' COLON=':' COMMA=','
+    LP='(' RP=')' LB='{' RB='}' LT='<' GT='>' LS='[' RS=']'
+    IDENT='regexp:[a-zA-Z_][a-zA-Z_0-9]*' NUMBER='regexp:[0-9]+'
+    // The hand-written DcLexer handles both ordinary and triple-quoted strings.
+    STRING='regexp:(?s:""".*?"""|"[^"\r\n]*")' COMMENT='regexp://.*'
+  ]
+}
+file ::= (declaration | constant_decl | structure)*
+constant_decl ::= CONST IDENT (COLON type_name)? EQ value {pin=1}
+structure ::= STRUCT IDENT LB member* RB {pin=1}
+member ::= IDENT COLON type_name COMMA? {pin=1}
+declaration ::= (MESSAGE | MODAL | COMPONENT) IDENT parameters? block {pin=1}
+parameters ::= LP (parameter (COMMA parameter)* COMMA?)? RP {pin=1}
+parameter ::= IDENT (COLON type_name initializer? | initializer) {pin=1}
+private initializer ::= EQ value {pin=1}
+type_name ::= IDENT (LT type_name GT)?
+block ::= LB (loop | conditional | call)* RB {pin=1}
+loop ::= FOR IDENT (COMMA IDENT)? IN value block (ELSE block)? {pin=1}
+conditional ::= IF BANG? value comparison? block (ELSE block)? {pin=1}
+comparison ::= (LT EQ? | GT EQ? | EQ EQ | BANG EQ) value
+call ::= IDENT (arguments block? | block) {pin=1}
+arguments ::= LP (argument (COMMA argument)* COMMA?)? RP {pin=1}
+argument ::= named_argument | value
+private named_argument ::= IDENT EQ value {pin=2}
+value ::= STRING | NUMBER | IDENT (function_args | (DOT IDENT)*) | array
+function_args ::= LP values? RP {pin=1}
+array ::= LS values? RS {pin=1}
+private values ::= value (COMMA value)* COMMA?

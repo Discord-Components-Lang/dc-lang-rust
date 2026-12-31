@@ -1,6 +1,12 @@
 name: Publish to crates.io
 
 on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag (vX.Y.Z)
+        required: true
+        type: string
   release:
     types: [published]
 
@@ -8,21 +14,31 @@ permissions:
   contents: read
 
 concurrency:
-  group: crates-io-${{ github.ref }}
+  group: crates-io-${{ inputs.tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   publish:
+    environment: cargo
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
     runs-on: ubuntu-latest
     steps:
+      - name: Validate release tag and published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft' | grep -qx false
       - uses: actions/checkout@v4
         with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
           persist-credentials: false
 
       - name: Check release tag against all three package versions
         shell: bash
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="${RELEASE_TAG#v}"
           cargo metadata --locked --no-deps --format-version 1 |
             jq -e --arg version "$version" '
               [.packages[] | select(.name == "dc-lang-core" or .name == "dc-lang-runtime" or .name == "dc-lang")]

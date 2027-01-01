@@ -39,7 +39,7 @@
 cargo run --locked --example quickstart
 ```
 
-[Пример](examples/quickstart.rs) передаёт структуру Rust через Serde в [шаблон PlayerProfile](components/profile.dc#L49). Шаблон выводит имя, уровень и роли игрока. Для тех же данных можно использовать вложенный объект прямо в макросе.
+[Пример](examples/quickstart.rs) передаёт структуру Rust через Serde в [шаблон PlayerProfile](components/profile.dc#L56). Шаблон выводит имя, уровень и роли игрока. Для тех же данных можно использовать вложенный объект прямо в макросе.
 
 ```rust
 dcl::init("components").await?;
@@ -94,7 +94,7 @@ let modal = dcl::open_modal!("profile/Feedback").await?;
 | --- | --- | ---: | ---: | ---: |
 | [NotFound](components/profile.dc#L36) | Один текстовый блок | 3,29 мкс | 1,05 мс | 116,96 мс |
 | [Feedback](components/profile.dc#L40) | Форма с подписью и полем ввода | 12,81 мкс | 2,71 мс | 120,57 мс |
-| [PlayerProfile](components/profile.dc#L49) | Структура Player, условие, две роли и кнопка | 27,69 мкс | 9,13 мс | 130,36 мс |
+| [PlayerProfile](components/profile.dc#L56) | Структура Player, условие, две роли и кнопка | 27,69 мкс | 9,13 мс | 130,36 мс |
 | [Expedition](components/expedition.dc) | Три задания, вложенные циклы наград, селект, кнопки и меню | 79,25 мкс | 36,03 мс | 173,37 мс |
 | Смешанная серия | По 250 вызовов каждого шаблона | — | **14,41 мс** | **144,60 мс** |
 

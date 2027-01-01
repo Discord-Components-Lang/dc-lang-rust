@@ -39,7 +39,7 @@ Run this example from the repository root. No Discord token is required.
 cargo run --locked --example quickstart
 ```
 
-The [example](examples/quickstart.rs) passes a Rust struct through Serde to [PlayerProfile](components/profile.dc#L49). The template displays the player's name, level and roles. You can also pass a nested object directly to the macro.
+The [example](examples/quickstart.rs) passes a Rust struct through Serde to [PlayerProfile](components/profile.dc#L56). The template displays the player's name, level and roles. You can also pass a nested object directly to the macro.
 
 ```rust
 dcl::init("components").await?;
@@ -94,7 +94,7 @@ One render builds a complete message or modal payload. Each batch runs 1,000 seq
 | --- | --- | ---: | ---: | ---: |
 | [NotFound](components/profile.dc#L36) | One text block | 3.29 µs | 1.05 ms | 116.96 ms |
 | [Feedback](components/profile.dc#L40) | A modal with a label and a text input | 12.81 µs | 2.71 ms | 120.57 ms |
-| [PlayerProfile](components/profile.dc#L49) | Player struct, condition, two roles and a button | 27.69 µs | 9.13 ms | 130.36 ms |
+| [PlayerProfile](components/profile.dc#L56) | Player struct, condition, two roles and a button | 27.69 µs | 9.13 ms | 130.36 ms |
 | [Expedition](components/expedition.dc) | Three quests, nested reward loops, a select, buttons and a menu | 79.25 µs | 36.03 ms | 173.37 ms |
 | Mixed batch | 250 renders per template | — | **14.41 ms** | **144.60 ms** |
 

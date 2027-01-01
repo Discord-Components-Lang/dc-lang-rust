@@ -70,6 +70,24 @@ fn literals_and_ids() {
 }
 
 #[test]
+fn editor_static_custom_emoji() {
+    let raw = r#"{"flags":32768,"components":[{"type":17,"components":[
+        {"type":1,"components":[
+            {"type":2,"style":2,"custom_id":"back","emoji":{"name":"arrowleft","id":"1587794935623589929"}},
+            {"type":2,"style":3,"custom_id":"give","label":"Подтвердить выдачу","emoji":{"name":"checkw","id":"1587821473416880240"}}
+        ]}
+    ]}]}"#;
+    let source = import_json(raw).unwrap();
+    let explicit = raw.replace(r#""name":"#, r#""animated":false,"name":"#);
+    assert_eq!(source, import_json(&explicit).unwrap());
+    let payload = compile(&source).unwrap().render("Imported", ()).unwrap();
+    let buttons = &payload["components"][0]["components"][0]["components"];
+    assert_eq!(buttons[0]["emoji"]["animated"], false);
+    assert_eq!(buttons[1]["emoji"]["id"], "1587821473416880240");
+    assert!(import_json(&explicit.replace("false", "null")).is_err());
+}
+
+#[test]
 fn editor_export() {
     let raw = r#"{
  "content":"","tts":false,"variables":"expr","embeds":[],"flags":32768,

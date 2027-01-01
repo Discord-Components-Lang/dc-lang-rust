@@ -261,6 +261,12 @@ impl Import {
             _ => {}
         }
         let k = kind.as_str();
+        // Embed Generator omits animated for static custom emoji.
+        if let Some(emoji) = v.get_mut("emoji").and_then(Value::as_object_mut)
+            && emoji.contains_key("id")
+        {
+            emoji.entry("animated").or_insert(Value::Bool(false));
+        }
         if k == "string_select"
             && v.get("custom_id").is_none()
             && v["options"]

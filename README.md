@@ -12,7 +12,7 @@
 
 [![Version][version]][manifest] [![Rust][rust]][manifest] [![Apache 2.0][license]][license-file]
 
-<a href="#quick-start">Quick start</a> · <a href="#install">Install</a> · <a href="docs/api.md">API (RU)</a> · <a href="#benchmarks">Benchmarks</a>
+<a href="#quick-start">Quick start</a> · <a href="#install">Install</a> · <a href="docs/api.md">API (RU)</a> · <a href="#benchmarks">Benchmarks</a> · <a href="#modules">Modules</a>
 </div>
 
 ---
@@ -36,7 +36,7 @@ A profile card might show a player's roles, a premium badge and a refresh button
 Run this example from the repository root. No Discord token is required.
 
 ```sh
-cargo run --example quickstart
+cargo run --locked --example quickstart
 ```
 
 The [example](examples/quickstart.rs) passes a Rust struct through Serde to [PlayerProfile](components/profile.dc#L49). The template displays the player's name, level and roles. You can also pass a nested object directly to the macro.
@@ -54,7 +54,7 @@ let data = dcl::render!("profile/PlayerProfile", {
 <a id="install"></a>
 ## Install
 
-After publication on crates.io, run `cargo add dc-lang@0.3.0 --rename dcl`. The [Python binding](https://github.com/Discord-Components-Lang/dc-lang-python) uses the same dc-lang-core crate.
+To install from [crates.io](https://crates.io/crates/dc-lang/0.3.0), run `cargo add dc-lang@0.3.0 --rename dcl`. The [Python binding](https://github.com/Discord-Components-Lang/dc-lang-python) uses the same dc-lang-core crate.
 
 If the library and your bot are in sibling directories, add these dependencies to your bot's `Cargo.toml`. Use a Rust toolchain that supports edition 2024 and let chains. Tested with Rust 1.100.1.
 
@@ -134,17 +134,7 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo doc --workspace --all-features --no-deps
 ```
 
-With sibling repositories run `python3 tools/spec.py --check`. After an intentional contract or fixture change run `python3 tools/spec.py --sync`, review the generated tables, file hashes in `spec.lock` and cases in `tests/shared`, then repeat the tests. Future publication order is core, runtime, then facade.
-
-## License
-
-[Apache License 2.0](LICENSE)
-
-[version]: https://img.shields.io/badge/dc--lang-0.3.0-5865f2
-[rust]: https://img.shields.io/badge/Rust-2024-374151
-[manifest]: Cargo.toml
-[license]: https://img.shields.io/badge/license-Apache--2.0-286a92
-[license-file]: LICENSE
+With sibling repositories run `python3 tools/spec.py --check`. After an intentional contract or fixture change run `python3 tools/spec.py --sync`, review the generated tables, file hashes in `spec.lock` and cases in `tests/shared`, then repeat the tests. Publication order is core, runtime, then facade.
 
 ## Import Discord JSON locally
 
@@ -181,3 +171,13 @@ message Modules(player: Player) { text(BRAND) Greeting(player) }
 See [shared.dc](tests/shared/templates/lib/shared.dc). Use `dcl::compile_file(root, "Modules.dc")` for a directory, `compile_project(entry, &files)` for a map of UTF-8 sources or `compile_with` for a custom reader. Imports are relative to the importing file. Only directly declared constants, structures and components are importable. Cycles, collisions, absolute paths and escapes from the project root fail compilation. Follow `Diagnostic::cause` for each source range.
 
 The engine watches the entire dependency graph. With watching disabled, use `reload("lib/shared")` to refresh dependents or `invalidate` to evict them. Failed reloads keep the last valid snapshot. A pinned CompiledTemplate retains its original version.
+
+## License
+
+[Apache License 2.0](LICENSE)
+
+[version]: https://img.shields.io/badge/dc--lang-0.3.0-5865f2
+[rust]: https://img.shields.io/badge/Rust-2024-374151
+[manifest]: Cargo.toml
+[license]: https://img.shields.io/badge/license-Apache--2.0-286a92
+[license-file]: LICENSE

@@ -1,6 +1,23 @@
-# dcl-lsp
+<div align="center">
+  <p><a href="README.ru.md">Русский</a> · <strong>English</strong></p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../../.github/logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="../../.github/logo-light.svg">
+    <img alt="DC Lang" src="../../.github/logo-light.svg" width="420">
+  </picture>
+  <p>One local language server for IntelliJ Platform and VS Code.</p>
+</div>
 
-[Русский](README.ru.md) · [Rust workspace](../../README.md)
+<div align="center">
+
+[![release-v0.3.0](https://img.shields.io/badge/release-v0.3.0-5865f2)](https://github.com/Discord-Components-Lang/dc-lang-rust/releases/tag/v0.3.0) [![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-286a92)](../../LICENSE)
+
+<a href="#build-dcl-lsp">Build dcl-lsp</a> · <a href="#editor-contract">Editor contract</a> · <a href="#extension-requests">Extension requests</a>
+</div>
+
+---
+
+## Build dcl-lsp
 
 A local language server for .dc files in IntelliJ Platform and VS Code. Build and test from the Rust repository root.
 
@@ -45,3 +62,5 @@ For an open buffer containing `message Hello(name: String) { text("Hi $name") }`
 ```
 
 Send the latest version and discard stale responses, including responses to earlier argument changes. Error -32801 means the requested version differs. Error -32602 indicates invalid parameters, a closed URI or unknown template. Error -32010 includes `data.version` and `data.diagnostics` for compilation failure. Error -32011 carries the renderer's explanation in `message`. The server processes messages sequentially. Debounce previews in the client.
+
+[Rust SDK](../../README.md)

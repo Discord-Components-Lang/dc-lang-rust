@@ -12,7 +12,7 @@
 
 [![Версия][version]][manifest] [![Rust][rust]][manifest] [![Apache 2.0][license]][license-file]
 
-<a href="#quick-start">Быстрый старт</a> · <a href="#install">Подключение</a> · <a href="docs/api.md">API</a> · <a href="#benchmarks">Замеры</a>
+<a href="#quick-start">Быстрый старт</a> · <a href="#install">Подключение</a> · <a href="docs/api.md">API</a> · <a href="#benchmarks">Замеры</a> · <a href="#модули">Модули</a>
 </div>
 
 ---
@@ -36,7 +36,7 @@
 Из корня этого репозитория запустите готовый пример. Токен Discord не нужен.
 
 ```sh
-cargo run --example quickstart
+cargo run --locked --example quickstart
 ```
 
 [Пример](examples/quickstart.rs) передаёт структуру Rust через Serde в [шаблон PlayerProfile](components/profile.dc#L49). Шаблон выводит имя, уровень и роли игрока. Для тех же данных можно использовать вложенный объект прямо в макросе.
@@ -54,7 +54,7 @@ let data = dcl::render!("profile/PlayerProfile", {
 <a id="install"></a>
 ## Подключение
 
-После публикации на crates.io выполните `cargo add dc-lang@0.3.0 --rename dcl`. [Библиотека Python](https://github.com/Discord-Components-Lang/dc-lang-python) использует тот же пакет dc-lang-core.
+Для установки с [crates.io](https://crates.io/crates/dc-lang/0.3.0) выполните `cargo add dc-lang@0.3.0 --rename dcl`. [Библиотека Python](https://github.com/Discord-Components-Lang/dc-lang-python) использует тот же пакет dc-lang-core.
 
 Если каталог библиотеки находится рядом с проектом бота, добавьте в его `Cargo.toml` следующие зависимости. Для сборки нужен Rust с поддержкой edition 2024 и let chains. Проверено на Rust 1.100.1.
 
@@ -110,7 +110,7 @@ cargo bench --bench render
 
 ## Пакеты и диагностика
 
-Корневой пакет `dc-lang` сохраняет импорт `dcl`, функции и макросы. [dc-lang-runtime](crates/runtime) отвечает за файлы, кэш и перезагрузку через Tokio. Отключение `watch` оставляет ручную перезагрузку. Для работы только в памяти подключите [dc-lang-core](crates/core) напрямую без Tokio.
+Корневой пакет `dc-lang` сохраняет импорт `dcl`, функции и макросы. [dc-lang-runtime](crates/runtime/README.ru.md) отвечает за файлы, кэш и перезагрузку через Tokio. Отключение `watch` оставляет ручную перезагрузку. Для работы только в памяти подключите [dc-lang-core](crates/core/README.ru.md) напрямую без Tokio.
 
 [dc-lang-lsp](crates/lsp/README.ru.md) предоставляет общий сервер для IntelliJ Platform и VS Code. Команда `cargo build --release --locked -p dc-lang-lsp` собирает `target/release/dcl-lsp`. Протокол stdio и примеры запросов превью описаны в руководстве сервера.
 
@@ -134,17 +134,7 @@ cargo clippy --workspace --all-targets --all-features -- -D warnings
 cargo doc --workspace --all-features --no-deps
 ```
 
-При наличии соседних репозиториев выполните `python3 tools/spec.py --check`. После согласованного изменения спецификации или примеров выполните `python3 tools/spec.py --sync`, проверьте изменения таблиц, контрольных сумм в `spec.lock` и примеров в `tests/shared`, повторите тесты. Порядок будущей публикации — ядро, runtime, затем фасад.
-
-## Лицензия
-
-[Apache License 2.0](LICENSE)
-
-[version]: https://img.shields.io/badge/dc--lang-0.3.0-5865f2
-[rust]: https://img.shields.io/badge/Rust-2024-374151
-[manifest]: Cargo.toml
-[license]: https://img.shields.io/badge/license-Apache--2.0-286a92
-[license-file]: LICENSE
+При наличии соседних репозиториев выполните `python3 tools/spec.py --check`. После согласованного изменения спецификации или примеров выполните `python3 tools/spec.py --sync`, проверьте изменения таблиц, контрольных сумм в `spec.lock` и примеров в `tests/shared`, повторите тесты. Порядок публикации — ядро, runtime, затем фасад.
 
 ## Импорт Discord JSON
 
@@ -191,3 +181,13 @@ message Modules(player: Player) { text(BRAND) Greeting(player) }
 См. [shared.dc](tests/shared/templates/lib/shared.dc). Для каталога используйте `dcl::compile_file(root, "Modules.dc")`, для карты исходников UTF-8 — `compile_project(entry, &files)`, для своего загрузчика — `compile_with`. Пути относительны к текущему файлу. Доступны только собственные константы, структуры и компоненты модуля. Циклы, коллизии, абсолютные пути и выход из корня запрещены. Поле `Diagnostic::cause` сохраняет диапазоны по всей цепочке.
 
 Движок отслеживает весь граф. При отключённом наблюдении `reload("lib/shared")` обновит зависимые программы, а `invalidate` удалит их из кэша. При ошибке перезагрузки сохраняется последняя рабочая версия. Ранее полученный CompiledTemplate сохраняет свой снимок.
+
+## Лицензия
+
+[Apache License 2.0](LICENSE)
+
+[version]: https://img.shields.io/badge/dc--lang-0.3.0-5865f2
+[rust]: https://img.shields.io/badge/Rust-2024-374151
+[manifest]: Cargo.toml
+[license]: https://img.shields.io/badge/license-Apache--2.0-286a92
+[license-file]: LICENSE

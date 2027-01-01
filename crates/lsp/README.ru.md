@@ -1,6 +1,23 @@
-# dcl-lsp
+<div align="center">
+  <p><strong>Русский</strong> · <a href="README.md">English</a></p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../../.github/logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="../../.github/logo-light.svg">
+    <img alt="DC Lang" src="../../.github/logo-light.svg" width="420">
+  </picture>
+  <p>Общий локальный языковой сервер для IntelliJ Platform и VS Code.</p>
+</div>
 
-[English](README.md) · [Рабочая область Rust](../../README.ru.md)
+<div align="center">
+
+[![release-v0.3.0](https://img.shields.io/badge/release-v0.3.0-5865f2)](https://github.com/Discord-Components-Lang/dc-lang-rust/releases/tag/v0.3.0) [![Apache 2.0](https://img.shields.io/badge/license-Apache--2.0-286a92)](../../LICENSE)
+
+<a href="#сборка-dcl-lsp">Сборка dcl-lsp</a> · <a href="#контракт-редакторов">Контракт редакторов</a> · <a href="#запросы-расширения">Запросы расширения</a>
+</div>
+
+---
+
+## Сборка dcl-lsp
 
 Локальный языковой сервер для файлов .dc в IntelliJ Platform и VS Code. Выполните сборку и тесты из корня Rust-репозитория.
 
@@ -45,3 +62,5 @@ cargo test --locked -p dc-lang-lsp
 ```
 
 Передавайте текущую версию и отбрасывайте устаревшие ответы, включая ответы для прежних аргументов. Код -32801 означает несовпадение версии. Код -32602 обозначает ошибку параметров, закрытый URI или неизвестный шаблон. При ошибке компиляции -32010 доступны `data.version` и `data.diagnostics`. При ошибке рендеринга -32011 пояснение приходит в `message`. Сервер обрабатывает запросы последовательно. При быстром вводе объединяйте обновления превью на стороне клиента.
+
+[Rust SDK](../../README.ru.md)

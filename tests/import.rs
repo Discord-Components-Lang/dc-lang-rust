@@ -22,6 +22,19 @@ fn shared_payloads() {
     }
 }
 #[test]
+fn picker_colors_round_trip() {
+    let raw = r#"{"title":"Colors","custom_id":"colors","components":[
+        {"type":18,"label":"Accent","component":{"type":28,"custom_id":"accent","default":171}}
+    ]}"#;
+    let dc = import_json(raw).unwrap();
+    assert!(dc.contains(r##"default=hex("#0000AB")"##));
+    let payload = compile(&dc).unwrap().render("Imported", ()).unwrap();
+    assert_eq!(payload["components"][0]["component"]["default"], 171);
+    let error = import_json(&raw.replace("171", "16777216")).unwrap_err();
+    assert!(error.0.contains("$.components[0].component.default"));
+}
+
+#[test]
 fn invalid() {
     for (raw, part) in [
         ("{\n ?", "line 2 column"),

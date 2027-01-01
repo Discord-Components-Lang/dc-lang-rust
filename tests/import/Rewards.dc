@@ -1,5 +1,5 @@
 message Imported {
-    container(color=5793266) {
+    container(color=hex("#5865F2")) {
         text(content="## Награды Ada 🌟")
         text(content="💎 Premium")
         text(content="0 · Gold × 3")

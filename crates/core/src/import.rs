@@ -149,6 +149,10 @@ struct Import {
 impl Import {
     fn literal(&mut self, kind: &str, key: &str, v: &Value, path: &str) -> Result<String> {
         let invalid = || Error(format!("{path}: invalid {key}"));
+        if key == "color" || (kind == "color_picker" && key == "default") {
+            let rgb = v.as_u64().filter(|&n| n <= 0xFFFFFF).ok_or_else(invalid)?;
+            return Ok(format!(r##"hex("#{rgb:06X}")"##));
+        }
         Ok(match key {
             "spacing" => choice(v, &["SMALL", "LARGE"], 1, path)?.into(),
             "size" => choice(v, &SIZES, 0, path)?.into(),
@@ -206,10 +210,9 @@ impl Import {
                     name
                 }
             }
-            "color" | "min_values" | "max_values" | "min_length" | "max_length" => {
+            "min_values" | "max_values" | "min_length" | "max_length" => {
                 v.as_u64().ok_or_else(invalid)?.to_string()
             }
-            "default" if kind == "color_picker" => v.as_u64().ok_or_else(invalid)?.to_string(),
             "default" | "required" | "disabled" | "divider" | "spoiler" | "expanded" => {
                 v.as_bool().ok_or_else(invalid)?.to_string()
             }

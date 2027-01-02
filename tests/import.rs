@@ -232,7 +232,12 @@ fn modal_response_normalization() {
         .as_object_mut()
         .unwrap()
         .remove("custom_id");
-    assert!(import_json_normalized(&wrap(&data)).is_err());
+    assert!(
+        import_json_normalized(&wrap(&data))
+            .unwrap_err()
+            .0
+            .contains("$.data.components[0].component.custom_id")
+    );
 }
 
 #[test]

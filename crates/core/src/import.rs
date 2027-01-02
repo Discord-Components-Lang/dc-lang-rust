@@ -138,15 +138,21 @@ fn message_metadata(root: &mut Value) -> Result<Option<Obj>> {
     Ok(Some(sets))
 }
 
+/// A field omitted during opt-in normalization.
 #[derive(Debug, Serialize)]
 pub struct ImportWarning {
+    /// Path in the original payload, including any response envelope.
     pub path: String,
+    /// Explanation for the omission.
     pub reason: &'static str,
 }
 
+/// A checked template and its normalization diagnostics.
 #[derive(Debug, Serialize)]
 pub struct Imported {
+    /// Standalone DC Lang source.
     pub source: String,
+    /// One warning per omitted field in traversal order.
     pub warnings: Vec<ImportWarning>,
 }
 
@@ -325,6 +331,9 @@ impl Import {
         }
         let fields =
             component_fields(parent, k, self.modal).map_err(|e| Error(format!("{path}: {e}")))?;
+        if self.modal && parent == "label" && fields.contains(&"custom_id") {
+            string(&v["custom_id"], &format!("{path}.custom_id"))?;
+        }
         // Only a validated Label child can carry this redundant editor flag.
         if self.modal
             && parent == "label"

@@ -7,7 +7,9 @@ use std::collections::{HashMap, HashSet};
 
 mod components;
 mod import;
-pub use import::{import_file, import_json, import_reader};
+pub use import::{
+    ImportWarning, Imported, import_file, import_json, import_json_normalized, import_reader,
+};
 #[rustfmt::skip]
 mod schema;
 pub use schema::SPEC_VERSION;

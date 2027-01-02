@@ -138,7 +138,20 @@ fn message_metadata(root: &mut Value) -> Result<Option<Obj>> {
     Ok(Some(sets))
 }
 
+#[derive(Debug, Serialize)]
+pub struct ImportWarning {
+    pub path: String,
+    pub reason: &'static str,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Imported {
+    pub source: String,
+    pub warnings: Vec<ImportWarning>,
+}
+
 struct Import {
+    warnings: Option<Vec<ImportWarning>>,
     actions: Option<Obj>,
     schema: Value,
     modal: bool,
@@ -312,6 +325,22 @@ impl Import {
         }
         let fields =
             component_fields(parent, k, self.modal).map_err(|e| Error(format!("{path}: {e}")))?;
+        // Only a validated Label child can carry this redundant editor flag.
+        if self.modal
+            && parent == "label"
+            && !fields.contains(&"disabled")
+            && let Some(warnings) = &mut self.warnings
+            && let Some(value) = v.as_object_mut().unwrap().remove("disabled")
+        {
+            require(
+                value.is_boolean(),
+                format!("{path}.disabled: expected boolean"),
+            )?;
+            warnings.push(ImportWarning {
+                path: format!("{path}.disabled"),
+                reason: "Modal fields do not support disabled",
+            });
+        }
         let mut args = vec![];
         for field in fields {
             let key = match field {
@@ -425,18 +454,41 @@ fn compare(a: &Value, b: &Value, path: &str) -> Result<()> {
 
 /// Convert a Components V2 message or modal to a checked literal template named Imported.
 pub fn import_json(raw: &str) -> Result<String> {
+    convert(raw, false).map(|result| result.source)
+}
+
+/// Allow redundant modal field flags and report every omission.
+pub fn import_json_normalized(raw: &str) -> Result<Imported> {
+    convert(raw, true)
+}
+
+fn convert(raw: &str, normalize: bool) -> Result<Imported> {
     require(raw.len() <= LIMIT, "$: JSON exceeds 1 MiB")?;
     let text = chat_json(raw);
     let mut parser = serde_json::Deserializer::from_str(&text);
     let mut root = Depth(0).deserialize(&mut parser)?;
     parser.end()?;
     require(root.is_object(), "$: expected payload object")?;
-    let modal = root.get("title").is_some() || root.get("custom_id").is_some();
+    let path = if root.get("type").is_some() || root.get("data").is_some() {
+        require(root["type"] == 9, "$.type: expected modal response type 9")?;
+        require(root["data"].is_object(), "$.data: expected modal object")?;
+        for key in root.as_object().unwrap().keys() {
+            require(
+                matches!(key.as_str(), "type" | "data"),
+                format!("$.{key}: unsupported field"),
+            )?;
+        }
+        root = root["data"].take();
+        "$.data"
+    } else {
+        "$"
+    };
+    let modal = path == "$.data" || root.get("title").is_some() || root.get("custom_id").is_some();
     let mut out = if modal {
         format!(
             "modal Imported(title={}, custom_id={}) {{\n",
-            quote(string(&root["title"], "$.title")?),
-            quote(string(&root["custom_id"], "$.custom_id")?)
+            quote(string(&root["title"], &format!("{path}.title"))?),
+            quote(string(&root["custom_id"], &format!("{path}.custom_id"))?)
         )
     } else {
         if root.get("flags").is_none() {
@@ -463,6 +515,7 @@ pub fn import_json(raw: &str) -> Result<String> {
         }
     }
     let mut state = Import {
+        warnings: normalize.then(Vec::new),
         actions: if modal {
             None
         } else {
@@ -477,7 +530,7 @@ pub fn import_json(raw: &str) -> Result<String> {
     state.children(
         if modal { "modal" } else { "message" },
         &mut root,
-        "$",
+        path,
         1,
         &mut out,
     )?;
@@ -489,7 +542,10 @@ pub fn import_json(raw: &str) -> Result<String> {
 
     let rendered = compile(&out)
         .and_then(|p| p.render("Imported", ()))
-        .map_err(|e| Error(format!("$.components: {e}")))?;
-    compare(&root, &rendered, "$")?;
-    Ok(out)
+        .map_err(|e| Error(format!("{path}.components: {e}")))?;
+    compare(&root, &rendered, path)?;
+    Ok(Imported {
+        source: out,
+        warnings: state.warnings.unwrap_or_default(),
+    })
 }

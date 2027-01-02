@@ -177,3 +177,69 @@ fn editor_select_menu_webhook() {
             .contains("conflicts with value")
     );
 }
+
+#[test]
+fn modal_response_normalization() {
+    use serde_json::json;
+    let mut data = json!({"title":"Feedback","custom_id":"feedback","components":[
+        {"type":18,"label":"Comment","component":{"type":4,"style":2,"custom_id":"comment"}},
+        {"type":18,"label":"Who","component":{"type":5,"custom_id":"who"}}
+    ]});
+    let source = import_json(&data.to_string()).unwrap();
+    let wrap = |v: &Value| json!({"type":9,"data":v}).to_string();
+    assert_eq!(import_json(&wrap(&data)).unwrap(), source);
+    for i in 0..2 {
+        data["components"][i]["component"]["disabled"] = json!(i == 0);
+    }
+    for (raw, path) in [(wrap(&data), "$.data"), (data.to_string(), "$")] {
+        assert!(import_json(&raw).is_err());
+        let result = import_json_normalized(&raw).unwrap();
+        assert_eq!(result.source, source);
+        assert_eq!(result.warnings.len(), 2);
+        for (i, w) in result.warnings.iter().enumerate() {
+            assert_eq!(w.path, format!("{path}.components[{i}].component.disabled"));
+            assert!(!w.reason.is_empty());
+        }
+    }
+    for (raw, path) in [
+        (json!({"type":8,"data":data}), "$.type"),
+        (json!({"type":9}), "$.data"),
+        (json!({"type":9,"data":{"components":[]}}), "$.data.title"),
+        (json!({"type":9,"data":data,"other":true}), "$.other"),
+    ] {
+        assert!(
+            import_json_normalized(&raw.to_string())
+                .unwrap_err()
+                .0
+                .contains(path)
+        );
+    }
+    for (key, value) in [
+        ("disabled", json!(0)),
+        ("type", json!(99)),
+        ("other", json!(false)),
+    ] {
+        let mut bad = data.clone();
+        bad["components"][0]["component"][key] = value;
+        assert!(
+            import_json_normalized(&wrap(&bad))
+                .unwrap_err()
+                .0
+                .contains(&format!("$.data.components[0].component.{key}"))
+        );
+    }
+    data["components"][0]["component"]
+        .as_object_mut()
+        .unwrap()
+        .remove("custom_id");
+    assert!(import_json_normalized(&wrap(&data)).is_err());
+}
+
+#[test]
+fn normalized_message_preserves_disabled() {
+    let raw = r#"{"components":[{"type":1,"components":[{"type":2,"style":2,"label":"Go","custom_id":"go","disabled":true}]}]}"#;
+    let result = import_json_normalized(raw).unwrap();
+    assert!(result.warnings.is_empty());
+    assert_eq!(result.source, import_json(raw).unwrap());
+    assert!(result.source.contains("disabled=true"));
+}
